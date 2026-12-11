@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Turning an HICON into PNG bytes. Microsoft's own package, Windows-only since .NET 7, which is
+      exactly what this project is. It stays on this side of the platform boundary: WinMux.Platform
+      hands the shell a byte[], so no drawing type crosses (ADR 0013).
+    -->
+    <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WinMux.Core\WinMux.Core.csproj" />
+    <ProjectReference Include="..\WinMux.Platform\WinMux.Platform.csproj" />
+    <ProjectReference Include="..\WinMux.Connections\WinMux.Connections.csproj" />
+  </ItemGroup>
+
+</Project>

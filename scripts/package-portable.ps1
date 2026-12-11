@@ -1,0 +1,252 @@
+﻿<#
+.SYNOPSIS
+    打一个免安装（便携）版 WinMux：自带 .NET 运行时，配置随文件夹。
+
+.DESCRIPTION
+    免安装版要解决三件事，缺一件都不成立：
+      1. 自带运行时：目标机没有装 .NET 也能跑，因此必须自包含发布；
+      2. 数据不外溢：把 WINMUX_DATA_DIR 指向本目录的 data\，设置、会话、脚本库随文件夹移动，
+         并且因为处于隔离数据目录，WinMux 会跳过"注册应用路径"这一步，不写注册表；
+      3. 可核对：产出便携 ZIP 与 SHA256，并解包回读确认启动器与主程序确实在包里。
+
+    发布本身复用 scripts\publish.ps1（自包含发布、包锁文件保护、必需文件检查、PE 子系统校验），
+    本脚本只补便携所需的部分，不重复实现发布流程。
+
+    结束时无论成功还是失败都会等待手动按回车，双击运行不会一闪而过。
+
+.PARAMETER Configuration
+    发布配置，默认 Release。
+
+.PARAMETER Destination
+    便携文件夹位置，默认 artifacts\portable\WinMux-<版本>-portable-win-x64。
+
+.PARAMETER NoArchive
+    只保留文件夹，不生成 ZIP、SHA256 与解包回读校验。
+
+.PARAMETER Offline
+    无法访问 nuget.org 时使用：忽略不可达源、关闭漏洞审计，并关闭 ReadyToRun
+    （crossgen2 包通常需要联网下载）。便携包内容不受影响，只是启动略慢。
+
+.EXAMPLE
+    .\scripts\package-portable.ps1
+
+.EXAMPLE
+    .\scripts\package-portable.ps1 -NoArchive
+    跳过压缩，用于快速验证便携文件夹本身。
+
+.EXAMPLE
+    .\scripts\package-portable.ps1 -Offline
+    离线打包：不访问网络，不做 ReadyToRun 预编译。
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Debug', 'Release')]
+    [string]$Configuration = 'Release',
+
+    # 便携文件夹位置。默认为 artifacts\portable\WinMux-<版本>-portable-win-x64。
+    [string]$Destination,
+
+    # 跳过 ZIP、校验和与解包回读。
+    [switch]$NoArchive,
+
+    # 离线打包：忽略不可达的包源、关闭漏洞审计、关闭 ReadyToRun。
+    [switch]$Offline
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$sourceRoot = Join-Path $repo 'src'
+$shellProject = Join-Path $sourceRoot 'WinMux.Shell\WinMux.Shell.csproj'
+
+# 本机宿主可能只有旧版 SDK；解析一次并放在 PATH 最前，publish.ps1 与它调用的脚本都用同一个。
+. (Join-Path $PSScriptRoot 'WinMux.Dotnet.ps1')
+$dotnetDirectory = Resolve-WinMuxDotnetRoot
+$dotnetExe = Join-Path $dotnetDirectory 'dotnet.exe'
+$env:DOTNET_ROOT = $dotnetDirectory
+$env:PATH = "$dotnetDirectory;$env:PATH"
+
+$failure = $null
+try {
+    # MinVer 的警告会混进 msbuild 的 stdout, 只接受真正的版本号行;
+    # 否则警告会被当成版本号拼进文件夹和压缩包名里.
+    # 读版本时临时放宽 ErrorActionPreference: 调用方一旦重定向 stderr, 原生命令的警告会被
+    # 当作终止错误抛出, 把一次成功的打包变成失败.
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $versionOutput = & $dotnetExe msbuild $shellProject -t:MinVer -getProperty:Version `
+            -p:Platform=x64 -nologo 2>&1
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    $version = $versionOutput |
+        Where-Object { "$_" -match '^\s*\d+\.\d+\.\d+([\w.+-]*)\s*$' } |
+        Select-Object -Last 1
+    $version = if ($version) { "$version".Trim() } else { '' }
+    if (-not $version) { throw '无法从 MSBuild 读到产品版本。' }
+
+    $name = "WinMux-$version-portable-win-x64"
+    if (-not $Destination) { $Destination = Join-Path $repo "artifacts\portable\$name" }
+    $Destination = [IO.Path]::GetFullPath($Destination)
+
+    Write-Host "正在发布自包含版本 $version（$Configuration, win-x64）..." -ForegroundColor Cyan
+
+    # 发布、锁文件还原、必需文件与 PE 头校验都在 publish.ps1 里；失败时它 throw，由这里接住。
+    $publishArguments = @{
+        SelfContained = $true
+        NoArchive     = $true
+        Configuration = $Configuration
+        Destination   = $Destination
+    }
+    if ($Offline) { $publishArguments['Offline'] = $true }
+    & (Join-Path $PSScriptRoot 'publish.ps1') @publishArguments
+
+    # 便携启动器：设置数据目录后拉起主程序。数据目录不存在时先建，避免首次运行失败。
+    $launcherPath = Join-Path $Destination 'WinMux-Portable.cmd'
+    $launcherText = @'
+@echo off
+rem Portable launcher: settings, sessions and scripts stay in data\ beside this file.
+setlocal
+set "WINMUX_DATA_DIR=%~dp0data"
+if not exist "%WINMUX_DATA_DIR%" mkdir "%WINMUX_DATA_DIR%"
+start "" "%~dp0WinMux.exe" %*
+if errorlevel 1 (
+    echo.
+    echo WinMux did not start. The message above says why.
+    echo.
+    pause
+)
+endlocal
+'@
+    # 与仓库其它 Windows 脚本一致：UTF-8 BOM + CRLF。
+    [IO.File]::WriteAllText(
+        $launcherPath, ($launcherText -replace "`r?`n", "`r`n"), [Text.UTF8Encoding]::new($true))
+
+    # 文件名保持 ASCII，避免 ZIP 条目在资源管理器中解压成乱码；内容用中文。
+    $portableNotePath = Join-Path $Destination 'PORTABLE-README.txt'
+    $portableNote = @"
+WinMux $version 免安装版（win-x64）
+====================================
+
+启动
+----
+  双击 WinMux-Portable.cmd。
+  它先设好 WINMUX_DATA_DIR，再启动 WinMux.exe。
+
+数据在哪
+--------
+  设置、会话、脚本库、profiles.toml 全部放在本文件夹的 data\ 下，
+  不写注册表，也不碰 %APPDATA%\WinMux。移动或复制整个文件夹即可带走全部配置。
+  注意：直接双击 WinMux.exe 会回到 %APPDATA%\WinMux，那是非便携模式。
+
+卸载
+----
+  关闭 WinMux，删除整个文件夹即可。没有安装程序，也没有残留服务。
+
+运行要求
+--------
+  Windows 10 x64 或更新版本。本包自带 .NET 运行时，无需另外安装 .NET。
+  命令行客户端是同目录的 wmux.exe；直接运行它时也要设置 WINMUX_DATA_DIR，
+  否则它读写的是 %APPDATA%\WinMux，而不是本文件夹的 data\。
+
+与 README.txt 的差异
+-------------------
+  README.txt 提到"首次从该文件夹启动会在当前账户下注册 WinMux"。便携启动器设置了
+  WINMUX_DATA_DIR，WinMux 会跳过这一步，因此不会写注册表。
+"@
+    [IO.File]::WriteAllText(
+        $portableNotePath, ($portableNote -replace "`r?`n", "`r`n"), [Text.UTF8Encoding]::new($true))
+
+    # 自包含不能靠参数声称，要看文件夹里是否真的有运行时。
+    $runtimeFiles = @('coreclr.dll', 'hostfxr.dll', 'hostpolicy.dll')
+    $missingRuntime = $runtimeFiles | Where-Object {
+        -not (Test-Path -LiteralPath (Join-Path $Destination $_))
+    }
+    if ($missingRuntime) {
+        throw ("发布结果不是自包含的，缺少：" + ($missingRuntime -join '、') + "。请确认 -SelfContained 生效。")
+    }
+
+    foreach ($required in @(
+        'WinMux.exe', 'WinMux.PaneHost.exe', 'wmux.exe', 'WinMux-Portable.cmd', 'PORTABLE-README.txt')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $Destination $required))) {
+            throw "便携包缺少必需文件：$required"
+        }
+    }
+
+    $size = (Get-ChildItem -LiteralPath $Destination -Recurse -File |
+        Measure-Object -Property Length -Sum).Sum
+    Write-Host ''
+    Write-Host ("便携文件夹：{0}（{1} MB）" -f $Destination, [math]::Round($size / 1MB, 1)) -ForegroundColor Green
+
+    if (-not $NoArchive) {
+        $archiveDirectory = Join-Path $repo 'artifacts\portable'
+        New-Item -ItemType Directory -Path $archiveDirectory -Force | Out-Null
+        $archive = Join-Path $archiveDirectory "$name.zip"
+        # 旧包的校验和也要一起清掉, 否则压缩失败时磁盘上会留一份对不上号的哈希.
+        foreach ($stale in @($archive, "$archive.sha256.txt")) {
+            if (Test-Path -LiteralPath $stale) { Remove-Item -LiteralPath $stale -Force }
+        }
+
+        # 压缩文件夹本身而不是其中的 *：解压得到一个完整目录，而不是把几百个文件倒在桌面。
+        # 刚发布完的 exe 可能正被杀毒软件扫描, Windows 上这很常见; 重试而不是留下半个包.
+        $attempt = 0
+        while ($true) {
+            $attempt++
+            try {
+                Compress-Archive -Path $Destination -DestinationPath $archive `
+                    -CompressionLevel Optimal -ErrorAction Stop
+                break
+            }
+            catch {
+                if ($attempt -ge 3) { throw }
+                if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+                Write-Host ("压缩被占用, 2 秒后重试 (第 {0} 次): {1}" -f $attempt, $_.Exception.Message) -ForegroundColor Yellow
+                Start-Sleep -Seconds 2
+            }
+        }
+        $zipSize = (Get-Item -LiteralPath $archive).Length
+
+        # 回读确认包能打开，且关键文件确实在包里，而不是相信 Compress-Archive 的退出码。
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+        try {
+            $entries = @($zip.Entries | ForEach-Object { $_.FullName })
+            foreach ($expected in @('WinMux-Portable.cmd', 'WinMux.exe', 'WinMux.PaneHost.exe', 'coreclr.dll')) {
+                $found = $entries | Where-Object { $_ -like "*$expected" }
+                if (-not $found) { throw "ZIP 内没有找到 $expected，打包结果不完整。" }
+            }
+        }
+        finally {
+            $zip.Dispose()
+        }
+
+        $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
+        $hashPath = "$archive.sha256.txt"
+        [IO.File]::WriteAllText($hashPath, "$hash  $name.zip`r`n", [Text.UTF8Encoding]::new($true))
+
+        Write-Host ("便携压缩包：{0}（{1} MB）" -f $archive, [math]::Round($zipSize / 1MB, 1)) -ForegroundColor Green
+        Write-Host ("SHA256：{0}" -f $hash)
+        Write-Host ("校验文件：{0}" -f $hashPath)
+    }
+
+    Write-Host ''
+    Write-Host '发给别人时只需要压缩包：解压后双击 WinMux-Portable.cmd。' -ForegroundColor Green
+}
+catch {
+    $failure = $_
+    Write-Host ''
+    Write-Host ("打包失败：" + $_.Exception.Message) -ForegroundColor Red
+}
+finally {
+    # 防闪退：交互运行时成功、失败、异常都停在这里，必须手动按键才退出。
+    # 非交互宿主没有控制台，按键无从谈起，因此只跳过等待，不能让脚本再抛一次异常。
+    try {
+        Read-Host '按回车退出' | Out-Null
+    }
+    catch [System.Management.Automation.PSInvalidOperationException] {
+        Write-Host '（当前为非交互环境，跳过等待按键）'
+    }
+}
+
+if ($failure) { exit 1 }

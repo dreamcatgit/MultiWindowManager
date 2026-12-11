@@ -1,0 +1,46 @@
+## Build artifacts
+bin/
+obj/
+publish/
+dist/
+release/
+artifacts/
+.tools/
+.test/
+.pytest/
+
+## Visual Studio & IDE
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.idea/
+.vscode/
+
+## Logs and temporary test scripts
+*.log
+*.tmp
+scratch/
+test/
+tests/
+.system_generated/
+.test/
+## Static website
+website/
+## Examples
+examples/
+## Windows thumbnails
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.mp4
+*.avi
+*.mkv
+*.mov
+
+# Large FFmpeg binary (bundled in Releases)
+**/ffmpeg.exe
+*.exe
+*.dll
+*.zip
