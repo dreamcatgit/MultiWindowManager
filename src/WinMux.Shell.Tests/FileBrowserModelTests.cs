@@ -57,8 +57,8 @@ public sealed class FileBrowserModelTests : IDisposable
 
         AssertPathEqual(_root, model.CurrentDirectory);
         Assert.NotNull(model.StatusMessage);
-        Assert.Contains("unavailable", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("fallback", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("unavailable", "不可用"), model.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("fallback", "备用目录"), model.StatusMessage, StringComparison.OrdinalIgnoreCase);
         AssertPathEqual(unavailable, pane.Restore.Extras["current_directory"]);
     }
 
@@ -71,8 +71,8 @@ public sealed class FileBrowserModelTests : IDisposable
 
         AssertPathEqual(_root, model.CurrentDirectory);
         Assert.NotNull(model.StatusMessage);
-        Assert.Contains("Cannot open", model.StatusMessage);
-        Assert.Contains("Staying", model.StatusMessage);
+        Assert.Contains(Localization.Loc.T("Cannot open", "无法打开"), model.StatusMessage);
+        Assert.Contains(Localization.Loc.T("Staying", "仍停留"), model.StatusMessage);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class FileBrowserModelTests : IDisposable
 
         Assert.Null(model.SelectedItem);
         Assert.NotNull(model.StatusMessage);
-        Assert.Contains("restored selection", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("restored selection", "先前选中的项目"), model.StatusMessage, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, pane.Restore.Extras["selected_path"]);
     }
 

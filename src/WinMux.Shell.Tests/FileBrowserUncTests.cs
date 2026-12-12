@@ -94,7 +94,7 @@ public sealed class FileBrowserUncTests
 
         Assert.False(model.NavigateParent());
         Assert.Equal(Share, model.CurrentDirectory);
-        Assert.Contains("root", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("root", "根目录"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class FileBrowserUncTests
 
         Assert.Equal(Share, model.CurrentDirectory);
         Assert.NotNull(model.StatusMessage);
-        Assert.Contains("unavailable", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("unavailable", "不可用"), model.StatusMessage, StringComparison.OrdinalIgnoreCase);
 
         // The saved location survives the outage, so reconnecting and reopening the session returns
         // to the share rather than to the fallback.
@@ -126,7 +126,7 @@ public sealed class FileBrowserUncTests
         model.Refresh();
 
         Assert.NotNull(model.StatusMessage);
-        Assert.Contains("unavailable", model.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("unavailable", "不可用"), model.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     private const string LocalFallback = @"C:\fallback";

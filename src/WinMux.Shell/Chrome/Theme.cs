@@ -36,8 +36,10 @@ internal static class Palette
     public static readonly SolidColorBrush TerminalTabBrush = new(Color.FromRgb(0x0C, 0x0C, 0x0C));
     public static readonly SolidColorBrush EdgeBrush = new();
     public static readonly SolidColorBrush AccentBrush = new();
+    public static readonly SolidColorBrush OnAccentBrush = new();
     public static readonly SolidColorBrush AccentMutedBrush = new();
     public static readonly SolidColorBrush DangerBrush = new();
+    public static readonly SolidColorBrush OnDangerBrush = new();
     public static readonly SolidColorBrush TextBrush = new();
     public static readonly SolidColorBrush MutedTextBrush = new();
     public static readonly SolidColorBrush FaintTextBrush = new();
@@ -134,7 +136,7 @@ internal static class Palette
             Set(EdgeBrush, 0x24, 0xFF, 0xFF, 0xFF);
             Set(TextBrush, 0xFF, 0xF2, 0xF2, 0xF2);
             Set(MutedTextBrush, 0xC8, 0xF2, 0xF2, 0xF2);
-            Set(FaintTextBrush, 0x8A, 0xF2, 0xF2, 0xF2);
+            Set(FaintTextBrush, 0xA8, 0xF2, 0xF2, 0xF2);
             Set(DangerBrush, 0xFF, 0xFF, 0x99, 0xA4);
             AccentBrush.Color = Lighten(accent, 0.35);
         }
@@ -150,12 +152,14 @@ internal static class Palette
             Set(EdgeBrush, 0x18, 0x00, 0x00, 0x00);
             Set(TextBrush, 0xFF, 0x1A, 0x1A, 0x1A);
             Set(MutedTextBrush, 0xC8, 0x1A, 0x1A, 0x1A);
-            Set(FaintTextBrush, 0x96, 0x1A, 0x1A, 0x1A);
+            Set(FaintTextBrush, 0xBB, 0x1A, 0x1A, 0x1A);
             Set(DangerBrush, 0xFF, 0xC4, 0x2B, 0x1A);
             AccentBrush.Color = Darken(accent, 0.18);
         }
 
         AccentMutedBrush.Color = Color.FromArgb(0x66, AccentBrush.Color.R, AccentBrush.Color.G, AccentBrush.Color.B);
+        OnAccentBrush.Color = ContrastingText(AccentBrush.Color);
+        OnDangerBrush.Color = ContrastingText(DangerBrush.Color);
         OpaqueWindowBrush.Color = OpaqueWindowFallback;
 
         DialogBrush.Color = IsDark ? Color.FromRgb(0x2B, 0x2B, 0x2B) : Color.FromRgb(0xF9, 0xF9, 0xF9);
@@ -174,6 +178,23 @@ internal static class Palette
     /// </summary>
     public static readonly SolidColorBrush DialogBrush = new();
     public static readonly SolidColorBrush DialogFooterBrush = new();
+
+    /// <summary>根据背景的相对亮度，选择对比度更高的黑色或白色文字。</summary>
+    private static Color ContrastingText(Color background)
+    {
+        // 0.179 是纯黑和纯白的对比度相等时的背景相对亮度。
+        var luminance = 0.2126 * LinearChannel(background.R)
+            + 0.7152 * LinearChannel(background.G)
+            + 0.0722 * LinearChannel(background.B);
+        return luminance > 0.1791287847 ? Colors.Black : Colors.White;
+    }
+
+    /// <summary>将 sRGB 通道转换为线性亮度分量。</summary>
+    private static double LinearChannel(byte channel)
+    {
+        var value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
 
     private static void Set(SolidColorBrush brush, byte a, byte r, byte g, byte b) =>
         brush.Color = Color.FromArgb(a, r, g, b);
@@ -385,7 +406,11 @@ internal static class Theme
         styles.Add(new Style(x => x.OfType<Button>().Class(DangerButton).Class(":pointerover")
                                    .Template().OfType<ContentPresenter>())
         {
-            Setters = { new Setter(ContentPresenter.BackgroundProperty, Palette.DangerBrush) },
+            Setters =
+            {
+                new Setter(ContentPresenter.BackgroundProperty, Palette.DangerBrush),
+                new Setter(ContentPresenter.ForegroundProperty, Palette.OnDangerBrush),
+            },
         });
 
         // The pin is not a close button and must not be mistaken for one at a glance, so it is drawn

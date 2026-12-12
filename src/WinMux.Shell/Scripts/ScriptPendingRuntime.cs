@@ -6,6 +6,7 @@ using Avalonia.Media;
 using WinMux.Core.Model;
 using WinMux.Core.Scripts;
 using WinMux.Panes;
+using WinMux.Shell.Chrome;
 using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Scripts;
@@ -22,6 +23,7 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
     private readonly RestoreDescriptor _descriptor;
     private readonly Control _view;
 
+    /// <summary>构建等待用户确认运行的脚本窗格。</summary>
     public ScriptPendingRuntime(Pane pane, Func<Task> run)
     {
         ArgumentNullException.ThrowIfNull(pane);
@@ -48,8 +50,8 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
 
         _view = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x2a, 0x28, 0x38)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x8a, 0x7a, 0xc0)),
+            Background = Palette.DialogBrush,
+            BorderBrush = Palette.EdgeBrush,
             BorderThickness = new Thickness(1),
             Child = new StackPanel
             {
@@ -61,12 +63,13 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
                     {
                         Text = pane.Title,
                         FontWeight = FontWeight.SemiBold,
+                        Foreground = Palette.TextBrush,
                     },
                     new TextBlock
                     {
                         Text = path,
                         TextWrapping = TextWrapping.Wrap,
-                        Opacity = 0.8,
+                        Foreground = Palette.MutedTextBrush,
                     },
                     new TextBlock
                     {
@@ -76,7 +79,7 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
                             : Loc.T("The script file is missing. Restore it or remove this tab.",
                                 "脚本文件已丢失。请恢复该文件或移除此标签。"),
                         TextWrapping = TextWrapping.Wrap,
-                        Opacity = 0.7,
+                        Foreground = exists ? Palette.MutedTextBrush : Palette.DangerBrush,
                     },
                     runButton,
                 },

@@ -3,6 +3,8 @@ using WinMux.Core.Model;
 
 namespace WinMux.Shell.FileBrowser;
 
+using WinMux.Shell.Localization;
+
 /// <summary>The detail columns a listing can be ordered by.</summary>
 internal enum FileBrowserSortColumn
 {
@@ -143,7 +145,7 @@ internal sealed class FileBrowserModel
 
         if (!TryReadDirectory(directory, cancellationToken, out var normalized, out var entries, out var error))
         {
-            StatusMessage = $"Cannot open directory '{directory}'. Staying in '{CurrentDirectory}'. {error}";
+            StatusMessage = Loc.T($"Cannot open directory '{directory}'. Staying in '{CurrentDirectory}'. {error}", $"无法打开目录“{directory}”。仍停留在“{CurrentDirectory}”。{error}");
             return false;
         }
 
@@ -165,13 +167,13 @@ internal sealed class FileBrowserModel
         }
         catch (Exception ex) when (IsFileSystemFailure(ex))
         {
-            StatusMessage = $"Cannot find the parent of '{CurrentDirectory}'. {ex.Message}";
+            StatusMessage = Loc.T($"Cannot find the parent of '{CurrentDirectory}'. {ex.Message}", $"无法找到“{CurrentDirectory}”的上级目录。{ex.Message}");
             return false;
         }
 
         if (parent is null)
         {
-            StatusMessage = $"'{CurrentDirectory}' is already a filesystem root.";
+            StatusMessage = Loc.T($"'{CurrentDirectory}' is already a filesystem root.", $"“{CurrentDirectory}”已是文件系统根目录。");
             return false;
         }
 
@@ -196,7 +198,7 @@ internal sealed class FileBrowserModel
         catch (Exception ex) when (IsFileSystemFailure(ex))
         {
             SelectedItem = null;
-            StatusMessage = $"Cannot select '{path}'. {ex.Message}";
+            StatusMessage = Loc.T($"Cannot select '{path}'. {ex.Message}", $"无法选中“{path}”。{ex.Message}");
             PersistState();
             return false;
         }
@@ -207,7 +209,7 @@ internal sealed class FileBrowserModel
         if (item is null)
         {
             SelectedItem = null;
-            StatusMessage = $"The selected item '{path}' is unavailable in '{CurrentDirectory}'.";
+            StatusMessage = Loc.T($"The selected item '{path}' is unavailable in '{CurrentDirectory}'.", $"“{CurrentDirectory}”中的所选项目“{path}”不可用。");
             PersistState();
             return false;
         }
@@ -253,7 +255,7 @@ internal sealed class FileBrowserModel
                 .OfType<FileBrowserNavigationItem>()
                 .ToArray());
             StatusMessage = reportLostSelection && previousSelection is not null && SelectedItem is null
-                ? $"The selected item '{previousSelection}' is no longer available."
+                ? Loc.T($"The selected item '{previousSelection}' is no longer available.", $"所选项目“{previousSelection}”已不可用。")
                 : null;
             PersistState();
             return;
@@ -261,7 +263,7 @@ internal sealed class FileBrowserModel
 
         var unavailable = CurrentDirectory;
         _unavailableRestoreDirectory ??= unavailable;
-        LoadFallback($"Directory '{unavailable}' is unavailable. {error}");
+        LoadFallback(Loc.T($"Directory '{unavailable}' is unavailable. {error}", $"目录“{unavailable}”不可用。{error}"));
     }
 
     /// <summary>Whether this pane is showing <paramref name="directory"/> on <paramref name="fileSystem"/>.</summary>
@@ -303,15 +305,15 @@ internal sealed class FileBrowserModel
                 return target;
             },
             cancellationToken,
-            created => $"Created '{NameOf(created)}'.",
-            "Cannot create the folder.");
+            created => Loc.T($"Created '{NameOf(created)}'.", $"已创建“{NameOf(created)}”。"),
+            Loc.T("Cannot create the folder.", "无法创建文件夹。"));
     }
 
     public bool RenameSelected(string newName, CancellationToken cancellationToken = default)
     {
         if (SelectedItem is not { } item)
         {
-            StatusMessage = "Select something to rename first.";
+            StatusMessage = Loc.T("Select something to rename first.", "请先选择要重命名的项目。");
             return false;
         }
 
@@ -336,8 +338,8 @@ internal sealed class FileBrowserModel
                 return target;
             },
             cancellationToken,
-            renamed => $"Renamed to '{NameOf(renamed)}'.",
-            $"Cannot rename '{item.Name}'.");
+            renamed => Loc.T($"Renamed to '{NameOf(renamed)}'.", $"已重命名为“{NameOf(renamed)}”。"),
+            Loc.T($"Cannot rename '{item.Name}'.", $"无法重命名“{item.Name}”。"));
     }
 
     public bool DeleteSelected(bool permanent, CancellationToken cancellationToken = default)
@@ -345,7 +347,7 @@ internal sealed class FileBrowserModel
         var items = _selection;
         if (items.Count == 0)
         {
-            StatusMessage = "Select something to delete first.";
+            StatusMessage = Loc.T("Select something to delete first.", "请先选择要删除的项目。");
             return false;
         }
 
@@ -358,7 +360,7 @@ internal sealed class FileBrowserModel
         if (!permanent && !CanRecoverDeletes)
         {
             // Never quietly upgrade a recoverable delete into an unrecoverable one.
-            StatusMessage = "This location has no Recycle Bin. Use Shift+Delete to delete permanently.";
+            StatusMessage = Loc.T("This location has no Recycle Bin. Use Shift+Delete to delete permanently.", "此位置没有回收站。请使用 Shift+Delete 永久删除。");
             return false;
         }
 
@@ -387,8 +389,8 @@ internal sealed class FileBrowserModel
                 return null;
             },
             cancellationToken,
-            _ => permanent ? $"Deleted {what} permanently." : $"Moved {what} to the Recycle Bin.",
-            $"Cannot delete {what}.",
+            _ => permanent ? Loc.T($"Deleted {what} permanently.", $"已永久删除{what}。") : Loc.T($"Moved {what} to the Recycle Bin.", $"已将{what}移到回收站。"),
+            Loc.T($"Cannot delete {what}.", $"无法删除{what}。"),
             refreshOnFailure: true);
     }
 
@@ -398,7 +400,7 @@ internal sealed class FileBrowserModel
         var items = _selection;
         if (items.Count == 0)
         {
-            StatusMessage = "Select something first.";
+            StatusMessage = Loc.T("Select something first.", "请先选择项目。");
             return false;
         }
 
@@ -409,7 +411,8 @@ internal sealed class FileBrowserModel
         }
 
         _clipboard.Set(EntriesOf(items), isMove, _fileSystem);
-        StatusMessage = $"{(isMove ? "Cut" : "Copied")} {Describe(items)}.";
+        StatusMessage = Loc.T($"{(isMove ? "Cut" : "Copied")} {Describe(items)}.",
+            $"已{(isMove ? "剪切" : "复制")}{Describe(items)}。");
         return true;
     }
 
@@ -423,7 +426,7 @@ internal sealed class FileBrowserModel
     {
         if (!_clipboard.HasContent)
         {
-            StatusMessage = "There is nothing to paste.";
+            StatusMessage = Loc.T("There is nothing to paste.", "没有可粘贴的项目。");
             return false;
         }
 
@@ -505,7 +508,7 @@ internal sealed class FileBrowserModel
             {
                 // "a:b" is a fine name on a Unix server and not on Windows. Said before any bytes
                 // move rather than left to the OS.
-                problems.Add($"Cannot paste '{name}' here. {invalid}");
+                problems.Add(Loc.T($"Cannot paste '{name}' here. {invalid}", $"无法在此处粘贴“{name}”。{invalid}"));
                 remaining.Add(entry);
                 continue;
             }
@@ -513,7 +516,7 @@ internal sealed class FileBrowserModel
             if (!across && entry.IsDirectory && IsSelfOrDescendant(entry.Path, targetDirectory))
             {
                 // Moving a directory inside itself destroys it, and the OS error for it is unhelpful.
-                problems.Add($"Cannot paste '{name}' into itself.");
+                problems.Add(Loc.T($"Cannot paste '{name}' into itself.", $"无法将“{name}”粘贴到自身。"));
                 remaining.Add(entry);
                 continue;
             }
@@ -551,7 +554,8 @@ internal sealed class FileBrowserModel
                 if (isMove && from.GetParentDirectory(entry.Path) is { } parent) movedFrom.Add(parent);
                 if (entries.Count > 1)
                 {
-                    progress?.Report($"{(isMove ? "Moved" : "Copied")} {produced.Count} of {entries.Count}…");
+                    progress?.Report(Loc.T($"{(isMove ? "Moved" : "Copied")} {produced.Count} of {entries.Count}…",
+                        $"已{(isMove ? "移动" : "复制")} {produced.Count}/{entries.Count} 项…"));
                 }
             }
             catch (OperationCanceledException)
@@ -561,7 +565,7 @@ internal sealed class FileBrowserModel
             }
             catch (Exception ex) when (IsFileSystemFailure(ex) || ex is ObjectDisposedException)
             {
-                problems.Add($"Cannot paste '{name}'. {ex.Message}");
+                problems.Add(Loc.T($"Cannot paste '{name}'. {ex.Message}", $"无法粘贴“{name}”。{ex.Message}"));
                 remaining.Add(entry);
             }
         }
@@ -579,33 +583,33 @@ internal sealed class FileBrowserModel
 
         PersistState();
 
-        var verb = isMove ? "Moved" : "Copied";
-        var where = intoView ? "here" : $"into '{NameOf(targetDirectory)}'";
+        var verb = isMove ? Loc.T("Moved", "已移动") : Loc.T("Copied", "已复制");
+        var where = intoView ? Loc.T("here", "到此处") : Loc.T($"into '{NameOf(targetDirectory)}'", $"到“{NameOf(targetDirectory)}”");
         var parts = new List<string>();
         if (produced.Count == 1 && entries.Count == 1)
         {
-            parts.Add($"{verb} '{NameOf(produced[0])}' {where}" +
-                      (across && entries[0].IsDirectory ? $" ({files} file(s))." : "."));
+            parts.Add(Loc.T($"{verb} '{NameOf(produced[0])}' {where}", $"{verb}“{NameOf(produced[0])}”{where}") +
+                      (across && entries[0].IsDirectory ? Loc.T($" ({files} file(s)).", $"（{files} 个文件）。") : Loc.T(".", "。")));
         }
         else if (produced.Count > 0)
         {
             // "2 of 3" only when something is missing; a complete batch just says how many. The file
             // count is worth adding only when folders made it differ from the item count.
             var count = produced.Count == entries.Count
-                ? $"{produced.Count} items"
-                : $"{produced.Count} of {entries.Count} items";
-            parts.Add($"{verb} {count} {where}" +
-                      (across && files != produced.Count ? $" ({files} file(s))." : "."));
+                ? Loc.T($"{produced.Count} items", $"{produced.Count} 项")
+                : Loc.T($"{produced.Count} of {entries.Count} items", $"{produced.Count}/{entries.Count} 项");
+            parts.Add(Loc.T($"{verb} {count} {where}", $"{verb} {count}{where}") +
+                      (across && files != produced.Count ? Loc.T($" ({files} file(s)).", $"（{files} 个文件）。") : Loc.T(".", "。")));
         }
 
         if (alreadyHere > 0)
         {
             parts.Add(entries.Count == 1
-                ? $"'{NameOf(entries[0].Path)}' is already here."
-                : $"{alreadyHere} already here.");
+                ? Loc.T($"'{NameOf(entries[0].Path)}' is already here.", $"“{NameOf(entries[0].Path)}”已在此处。")
+                : Loc.T($"{alreadyHere} already here.", $"已有 {alreadyHere} 项在此处。"));
         }
 
-        if (cancelled) parts.Add("The rest was not pasted: it was cancelled.");
+        if (cancelled) parts.Add(Loc.T("The rest was not pasted: it was cancelled.", "操作已取消，其余项目未粘贴。"));
         parts.AddRange(problems);
         parts.AddRange(notes);
         StatusMessage = string.Join(" ", parts);
@@ -635,15 +639,16 @@ internal sealed class FileBrowserModel
         }
         catch (Exception ex) when (IsFileSystemFailure(ex) || ex is ObjectDisposedException)
         {
-            return $"The original '{NameOf(source)}' could not be removed, so it is still there: {ex.Message}";
+            return Loc.T($"The original '{NameOf(source)}' could not be removed, so it is still there: {ex.Message}", $"无法删除原项目“{NameOf(source)}”，原项目仍保留。{ex.Message}");
         }
     }
 
     private static FileBrowserClipboardEntry[] EntriesOf(IReadOnlyList<FileBrowserNavigationItem> items) =>
         items.Select(item => new FileBrowserClipboardEntry(item.Path, item.IsDirectory)).ToArray();
 
+    /// <summary>返回操作状态中显示的项目名称或数量。</summary>
     private static string Describe(IReadOnlyList<FileBrowserNavigationItem> items) =>
-        items.Count == 1 ? $"'{items[0].Name}'" : $"{items.Count} items";
+        items.Count == 1 ? Loc.T($"'{items[0].Name}'", $"“{items[0].Name}”") : Loc.T($"{items.Count} items", $"{items.Count} 项");
 
     /// <summary>
     /// Run a modifying operation, then reload the directory so the result is visible, selecting
@@ -665,7 +670,7 @@ internal sealed class FileBrowserModel
         {
             // Refresh first: it resets the status line, and this message is the one that must stay.
             Refresh(CancellationToken.None);
-            StatusMessage = $"{failurePrefix} It was cancelled.";
+            StatusMessage = Loc.T($"{failurePrefix} It was cancelled.", $"{failurePrefix}操作已取消。");
             return false;
         }
         catch (Exception ex) when (IsFileSystemFailure(ex))
@@ -698,7 +703,7 @@ internal sealed class FileBrowserModel
 
     private bool Guard(out string? refusal)
     {
-        refusal = CanModify ? null : "This location is read-only.";
+        refusal = CanModify ? null : Loc.T("This location is read-only.", "此位置为只读。");
         return refusal is null;
     }
 
@@ -711,7 +716,7 @@ internal sealed class FileBrowserModel
         var trimmed = name?.Trim();
         if (string.IsNullOrEmpty(trimmed))
         {
-            refusal = "A name cannot be empty.";
+            refusal = Loc.T("A name cannot be empty.", "名称不能为空。");
             return false;
         }
 
@@ -723,13 +728,13 @@ internal sealed class FileBrowserModel
 
         if (trimmed.AsSpan().IndexOfAny('/', '\\', ':') >= 0)
         {
-            refusal = "A name cannot contain a path separator.";
+            refusal = Loc.T("A name cannot contain a path separator.", "名称不能包含路径分隔符。");
             return false;
         }
 
         if (trimmed.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            refusal = "That name contains characters a file cannot have.";
+            refusal = Loc.T("That name contains characters a file cannot have.", "名称包含文件名不允许的字符。");
             return false;
         }
 
@@ -758,7 +763,7 @@ internal sealed class FileBrowserModel
             if (!Exists(candidate)) return candidate;
         }
 
-        throw new IOException("no free name is available in this directory");
+        throw new IOException(Loc.T("no free name is available in this directory", "此目录中没有可用名称"));
     }
 
     private bool Exists(string path) => _fileSystem.DirectoryExists(path) || _fileSystem.FileExists(path);
@@ -805,7 +810,7 @@ internal sealed class FileBrowserModel
         else
         {
             _unavailableRestoreDirectory = requestedDirectory;
-            LoadFallback($"Directory '{requestedDirectory}' is unavailable. {error}");
+            LoadFallback(Loc.T($"Directory '{requestedDirectory}' is unavailable. {error}", $"目录“{requestedDirectory}”不可用。{error}"));
         }
 
         var restoreWarning = StatusMessage;
@@ -815,7 +820,7 @@ internal sealed class FileBrowserModel
         {
             StatusMessage = JoinWarnings(
                 restoreWarning,
-                $"The restored selection '{savedSelection}' is unavailable in '{CurrentDirectory}'.");
+                Loc.T($"The restored selection '{savedSelection}' is unavailable in '{CurrentDirectory}'.", $"“{CurrentDirectory}”中先前选中的项目“{savedSelection}”不可用。"));
         }
 
         PersistState();
@@ -844,7 +849,7 @@ internal sealed class FileBrowserModel
             CurrentDirectory = normalized;
             _entries = entries;
             SelectedItem = null;
-            StatusMessage = $"{warning} Using fallback directory '{normalized}'.";
+            StatusMessage = Loc.T($"{warning} Using fallback directory '{normalized}'.", $"{warning}已改用备用目录“{normalized}”。");
             PersistState();
             return;
         }
@@ -852,7 +857,7 @@ internal sealed class FileBrowserModel
         CurrentDirectory = _fallbackDirectory;
         _entries = [];
         SelectedItem = null;
-        StatusMessage = $"{warning} Fallback directory '{_fallbackDirectory}' is also unavailable. {fallbackError}";
+        StatusMessage = Loc.T($"{warning} Fallback directory '{_fallbackDirectory}' is also unavailable. {fallbackError}", $"{warning}备用目录“{_fallbackDirectory}”也不可用。{fallbackError}");
         PersistState();
     }
 
@@ -870,7 +875,7 @@ internal sealed class FileBrowserModel
             if (!_fileSystem.DirectoryExists(normalized))
             {
                 entries = [];
-                error = "The directory does not exist.";
+                error = Loc.T("The directory does not exist.", "该目录不存在。");
                 return false;
             }
 

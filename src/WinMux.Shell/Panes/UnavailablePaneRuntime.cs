@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using WinMux.Core.Model;
 using WinMux.Panes;
+using WinMux.Shell.Chrome;
 
 namespace WinMux.Shell.Panes;
 
@@ -11,6 +12,7 @@ internal sealed class UnavailablePaneRuntime : IPaneRuntime
 {
     private readonly RestoreDescriptor _descriptor;
 
+    /// <summary>使用当前主题显示窗格恢复失败的原因。</summary>
     public UnavailablePaneRuntime(Pane pane, string message)
     {
         PaneId = pane.Id;
@@ -19,13 +21,14 @@ internal sealed class UnavailablePaneRuntime : IPaneRuntime
         StatusMessage = message;
         View = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x45, 0x27, 0x35)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xbf, 0x61, 0x6a)),
+            Background = Palette.DialogBrush,
+            BorderBrush = Palette.DangerBrush,
             BorderThickness = new Thickness(1),
             Child = new TextBlock
             {
                 Margin = new Thickness(14),
                 TextWrapping = TextWrapping.Wrap,
+                Foreground = Palette.TextBrush,
                 Text = $"{pane.Title}\n\n{message}\n\nThe restore descriptor was preserved.",
             },
         };

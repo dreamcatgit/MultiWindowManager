@@ -67,7 +67,7 @@ public sealed class FileBrowserTransferTests : IDisposable
 
         Assert.Equal("alpha", _remote.Read("/srv/project/a.txt"));
         Assert.Equal("beta", _remote.Read("/srv/project/src/deep/b.txt"));
-        Assert.Contains("2 file(s)", remote.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("2 file(s)", "2 个文件"), remote.StatusMessage!);
         Assert.Equal("/srv/project", remote.SelectedPath);
     }
 
@@ -101,7 +101,7 @@ public sealed class FileBrowserTransferTests : IDisposable
         Assert.Equal("payload", File.ReadAllText(Path.Combine(_root, "move-me.txt")));
         Assert.False(_remote.Exists("/data/move-me.txt"));
         Assert.False(_clipboard.HasContent, "a cut is spent once it has been pasted");
-        Assert.StartsWith("Moved", local.StatusMessage);
+        Assert.StartsWith(Localization.Loc.T("Moved", "已移动"), local.StatusMessage);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class FileBrowserTransferTests : IDisposable
         Assert.True(_remote.Exists("/data/big.bin"), "the original must survive a failed move");
         Assert.False(File.Exists(Path.Combine(_root, "big.bin")), "a truncated copy must not be left looking real");
         Assert.True(_clipboard.HasContent, "a failed cut can be tried again");
-        Assert.Contains("Cannot paste 'big.bin'", local.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("Cannot paste 'big.bin'", "无法粘贴“big.bin”"), local.StatusMessage!);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class FileBrowserTransferTests : IDisposable
         Assert.False(local.Paste(cancel.Token));
 
         Assert.False(File.Exists(Path.Combine(_root, "big.bin")));
-        Assert.Contains("cancelled", local.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("cancelled", "已取消"), local.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -171,7 +171,7 @@ public sealed class FileBrowserTransferTests : IDisposable
 
         Assert.Equal("payload", File.ReadAllText(Path.Combine(_root, "stuck.txt")));
         Assert.True(_remote.Exists("/data/stuck.txt"));
-        Assert.Contains("still there", local.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("still there", "原项目仍保留"), local.StatusMessage!);
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class FileBrowserTransferTests : IDisposable
         Assert.Equal("beta", File.ReadAllText(Path.Combine(_root, "b.txt")));
         Assert.Equal("gamma", File.ReadAllText(Path.Combine(_root, "sub", "c.txt")));
         Assert.Equal(3, local.SelectedItems.Count);
-        Assert.StartsWith("Copied 3 items here", local.StatusMessage!);
+        Assert.StartsWith(Localization.Loc.T("Copied 3 items here", "已复制 3 项到此处"), local.StatusMessage!);
     }
 
     [Fact]
@@ -313,8 +313,8 @@ public sealed class FileBrowserTransferTests : IDisposable
 
         var left = Assert.Single(_clipboard.Entries);
         Assert.Equal("/data/big.bin", left.Path);
-        Assert.Contains("2 of 3", local.StatusMessage!);
-        Assert.Contains("Cannot paste 'big.bin'", local.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("2 of 3", "2/3"), local.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("Cannot paste 'big.bin'", "无法粘贴“big.bin”"), local.StatusMessage!);
     }
 
     [Fact]
@@ -332,7 +332,7 @@ public sealed class FileBrowserTransferTests : IDisposable
 
         Assert.Equal("payload", File.ReadAllText(Path.Combine(sub, "dropped.txt")));
         Assert.False(File.Exists(Path.Combine(_root, "dropped.txt")));
-        Assert.Contains("into 'inbox'", local.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("into 'inbox'", "到“inbox”"), local.StatusMessage!);
     }
 
     [Fact]

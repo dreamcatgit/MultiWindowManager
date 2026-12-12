@@ -23,14 +23,20 @@ public sealed class ScriptsFileTests : IDisposable
         LastRunAt = new DateTimeOffset(2026, 12, 9, 22, 0, 0, TimeSpan.Zero),
     };
 
+    /// <summary>模拟直接启动 WinMux 时数据目录尚未创建。</summary>
     [Fact]
     public async Task MissingFile_LoadsAsEmptyWithNoErrors()
     {
-        var result = await ScriptsFile.LoadAsync(PathFor("missing.toml"));
+        var directory = PathFor("first-launch");
+        var path = Path.Combine(directory, ScriptsFile.FileName);
+        Assert.False(Directory.Exists(directory));
+
+        var result = await ScriptsFile.LoadAsync(path);
 
         Assert.True(result.Loaded);
         Assert.Empty(result.Errors);
         Assert.Empty(result.Catalog.All);
+        Assert.False(File.Exists(path));
     }
 
     [Fact]

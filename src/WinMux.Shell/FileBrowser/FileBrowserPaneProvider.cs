@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using WinMux.Core.Model;
 using WinMux.Panes;
 using WinMux.Shell.Localization;
+using WinMux.Core.Scripts;
 
 namespace WinMux.Shell.FileBrowser;
 
@@ -27,7 +28,7 @@ internal sealed class FileBrowserPaneProvider(
 
     public PaneKind Kind => PaneKind.FileBrowser;
 
-    public string DisplayName => "File browser";
+    public string DisplayName => Loc.T("File browser", "文件浏览器");
 
     public ValueTask<IPaneRuntime> CreateAsync(PaneProviderContext context, CancellationToken token = default) =>
         BuildAsync(context, token);
@@ -37,7 +38,12 @@ internal sealed class FileBrowserPaneProvider(
 
     private async ValueTask<IPaneRuntime> BuildAsync(PaneProviderContext context, CancellationToken token)
     {
-        var pane = new Pane(context.PaneId, PaneKind.FileBrowser, context.Title, context.Descriptor);
+        // 旧会话可能保存了英文默认标题，恢复时按当前界面语言显示。
+        var descriptor = context.Descriptor;
+        var title = !descriptor.TitleIsCustom && context.Title is "files" or "文件"
+            ? Loc.T("files", "文件")
+            : context.Title;
+        var pane = new Pane(context.PaneId, PaneKind.FileBrowser, title, descriptor with { Title = title });
 
         // A descriptor carrying a remote target makes this a remote browser. Everything past this
         // point — the model, the clipboard, every operation — is identical either way, which is the
@@ -116,6 +122,7 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
     public string? TerminalHandoffDirectory => _model?.TerminalHandoffDirectory;
     public event EventHandler? StateChanged;
     public event EventHandler? TerminalHandoffRequested;
+    public event Action<string>? ScriptRunRequested;
 
     public async Task InitializeAsync(CancellationToken token)
     {
@@ -132,7 +139,7 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
             // and report all three — one refusal said three times, which reads as three faults.
             // Falling back to the local disk would be worse: a pane labelled with a server showing C:.
             var problem = _fileSystem is null
-                ? "The sign-in was cancelled."
+                ? Loc.T("The sign-in was cancelled.", "已取消登录。")
                 : await Task.Run(() => Probe(_fileSystem), linked.Token);
 
             if (problem is not null)
@@ -173,11 +180,11 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
     {
         if (_connect is null || _target is null || Volatile.Read(ref _disposed) != 0) return;
 
-        _connectionText.Text = $"Connecting to {_target.Display}…";
+        _connectionText.Text = Loc.T($"Connecting to {_target.Display}…", $"正在连接到 {_target.Display}…");
         var fresh = await _connect(true);
         if (fresh is null)
         {
-            ShowConnectionProblem("The sign-in was cancelled.");
+            ShowConnectionProblem(Loc.T("The sign-in was cancelled.", "已取消登录。"));
             return;
         }
 
@@ -334,11 +341,9 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
         };
         _list.DoubleTapped += (_, e) =>
         {
-            // The row under the pointer, not the selection: with several rows selected the first of
-            // them is not necessarily the one that was double-clicked.
-            if (RowAt(e.Source)?.Tag is not FileBrowserNavigationItem { IsDirectory: true } item) return;
-            e.Handled = true;
-            _ = RunNavigationAsync((model, token) => model.NavigateTo(item.Path, token));
+            // 多选时按指针下的实际行打开目录或运行脚本。
+            if (RowAt(e.Source)?.Tag is FileBrowserNavigationItem item)
+                e.Handled = ActivateItem(item);
         };
         _list.KeyDown += (_, e) =>
         {
@@ -347,10 +352,9 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
                 e.Handled = true;
                 RequestTerminalHandoff();
             }
-            else if (e.Key == Key.Enter && (_list.SelectedItem as ListBoxItem)?.Tag is FileBrowserNavigationItem { IsDirectory: true } item)
+            else if (e.Key == Key.Enter && (_list.SelectedItem as ListBoxItem)?.Tag is FileBrowserNavigationItem item)
             {
-                e.Handled = true;
-                _ = RunNavigationAsync((model, token) => model.NavigateTo(item.Path, token));
+                e.Handled = ActivateItem(item);
             }
             else if (e.Key == Key.Back)
             {
@@ -394,20 +398,21 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
         };
     }
 
-    /// <summary>
-    /// Every modifying operation, as a menu. CLAUDE.md section 5a: a capability with no interface
-    /// is a note to the author, and these are not discoverable from a key alone.
-    /// </summary>
+    /// <summary>为用户显示目录操作和脚本运行入口。</summary>
     private ContextMenu BuildContextMenu()
     {
-        var newFolder = Item("New folder", Key.N, KeyModifiers.Control | KeyModifiers.Shift, () => _ = NewFolderAsync());
-        var cut = Item("Cut", Key.X, KeyModifiers.Control, () => HoldSelected(isMove: true));
-        var copy = Item("Copy", Key.C, KeyModifiers.Control, () => HoldSelected(isMove: false));
-        var paste = Item("Paste", Key.V, KeyModifiers.Control, PasteHere);
-        var rename = Item("Rename…", Key.F2, KeyModifiers.None, () => _ = RenameAsync());
-        var delete = Item("Delete", Key.Delete, KeyModifiers.None, () => _ = DeleteAsync(permanent: false));
-        var destroy = Item("Delete permanently…", Key.Delete, KeyModifiers.Shift, () => _ = DeleteAsync(permanent: true));
-        var terminal = Item("Open terminal here", Key.Enter, KeyModifiers.Control, RequestTerminalHandoff);
+        var newFolder = Item(Loc.T("New folder", "新建文件夹"), Key.N, KeyModifiers.Control | KeyModifiers.Shift, () => _ = NewFolderAsync());
+        var cut = Item(Loc.T("Cut", "剪切"), Key.X, KeyModifiers.Control, () => HoldSelected(isMove: true));
+        var copy = Item(Loc.T("Copy", "复制"), Key.C, KeyModifiers.Control, () => HoldSelected(isMove: false));
+        var paste = Item(Loc.T("Paste", "粘贴"), Key.V, KeyModifiers.Control, PasteHere);
+        var rename = Item(Loc.T("Rename…", "重命名…"), Key.F2, KeyModifiers.None, () => _ = RenameAsync());
+        var delete = Item(Loc.T("Delete", "删除"), Key.Delete, KeyModifiers.None, () => _ = DeleteAsync(permanent: false));
+        var destroy = Item(Loc.T("Delete permanently…", "永久删除…"), Key.Delete, KeyModifiers.Shift, () => _ = DeleteAsync(permanent: true));
+        var terminal = Item(Loc.T("Open terminal here", "在此处打开终端"), Key.Enter, KeyModifiers.Control, RequestTerminalHandoff);
+        var runScript = Item(Loc.T("Run script", "运行脚本"), Key.Enter, KeyModifiers.None, () =>
+        {
+            if (_model?.SelectedItem is { } item && CanRunScript(item)) ActivateItem(item);
+        });
 
         var menu = new ContextMenu
         {
@@ -416,7 +421,7 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
                 newFolder, new Separator(),
                 cut, copy, paste, new Separator(),
                 rename, delete, destroy, new Separator(),
-                terminal,
+                terminal, runScript,
             },
         };
 
@@ -436,13 +441,34 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
             delete.IsEnabled = writable && selected;
             destroy.IsEnabled = writable && selected;
             terminal.IsEnabled = model is not null;
+            runScript.IsVisible = model?.SelectedItems.Count == 1 && model.SelectedItem is { } item && CanRunScript(item);
 
             // Saying "no Recycle Bin here" on the item is better than letting the user press it and
             // read a refusal in the status line.
-            delete.Header = model?.CanRecoverDeletes == false ? "Delete (no Recycle Bin here)" : "Delete";
+            delete.Header = model?.CanRecoverDeletes == false
+                ? Loc.T("Delete (no Recycle Bin here)", "删除（此处没有回收站）")
+                : Loc.T("Delete", "删除");
         };
 
         return menu;
+    }
+
+    /// <summary>仅允许从本地目录运行受支持的 PowerShell 脚本。</summary>
+    private bool CanRunScript(FileBrowserNavigationItem item) =>
+        _target is null && ScriptRunRequested is not null && !item.IsDirectory && ScriptLaunchSpec.IsRunnable(item.Path);
+
+    /// <summary>进入目录，或请求在文件浏览器左侧运行选中的脚本。</summary>
+    private bool ActivateItem(FileBrowserNavigationItem item)
+    {
+        if (item.IsDirectory)
+        {
+            _ = RunNavigationAsync((model, token) => model.NavigateTo(item.Path, token));
+            return true;
+        }
+        if (!CanRunScript(item)) return false;
+        if (File.Exists(item.Path)) ScriptRunRequested?.Invoke(item.Path);
+        else _status.Text = Loc.T($"Script not found: {item.Path}", $"找不到脚本：{item.Path}");
+        return true;
     }
 
     /// <summary>
@@ -568,7 +594,8 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
             if (!confirmed) return;
         }
 
-        await RunNavigationAsync((model, token) => model.DeleteSelected(permanent, token), "Deleting…");
+        await RunNavigationAsync((model, token) => model.DeleteSelected(permanent, token),
+            Loc.T("Deleting…", "正在删除…"));
     }
 
     private async Task RunNavigationAsync(
@@ -671,11 +698,14 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
         }
     }
 
+    /// <summary>显示当前操作结果或目录项目数。</summary>
     private void RenderStatus()
     {
         if (_model is null) return;
         _status.Text = _model.StatusMessage ??
-            (_model.Entries.Count == 0 ? "This directory is empty." : $"{_model.Entries.Count} item(s)");
+            (_model.Entries.Count == 0
+                ? Loc.T("This directory is empty.", "此目录为空。")
+                : Loc.T($"{_model.Entries.Count} item(s)", $"{_model.Entries.Count} 项"));
     }
 
     private void RequestTerminalHandoff()

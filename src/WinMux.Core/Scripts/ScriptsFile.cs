@@ -76,41 +76,46 @@ public static class ScriptsFile
 
     private static void SaveCore(string path, ScriptCatalog catalog)
     {
-        var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath);
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        AtomicTextFile.Write(fullPath, ScriptToml.Write(catalog));
+        AtomicTextFile.Write(Path.GetFullPath(path), ScriptToml.Write(catalog));
     }
 
+    /// <summary>取得进程内信号量和跨进程文件锁，首次运行时先准备目录。</summary>
     private static async Task<IDisposable> EnterAsync(string path, CancellationToken cancellationToken)
     {
         var fullPath = Path.GetFullPath(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
         var semaphore = Semaphores.GetOrAdd(fullPath, static _ => new SemaphoreSlim(1, 1));
         await semaphore.WaitAsync(cancellationToken).ConfigureAwait(false);
 
         var lockPath = fullPath + ".lock";
         const int maxAttempts = 24;
-        for (var attempt = 0; ; attempt++)
+        try
         {
-            FileStream? handle = null;
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                handle = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-                return new LockHandle(semaphore, handle, lockPath);
+                try
+                {
+                    var handle = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    return new LockHandle(semaphore, handle, lockPath);
+                }
+                catch (IOException) when (attempt < maxAttempts)
+                {
+                    await BackoffAsync(attempt, cancellationToken).ConfigureAwait(false);
+                }
+                catch (UnauthorizedAccessException) when (attempt < maxAttempts)
+                {
+                    await BackoffAsync(attempt, cancellationToken).ConfigureAwait(false);
+                }
             }
-            catch (IOException) when (attempt < maxAttempts)
-            {
-                await BackoffAsync(attempt, cancellationToken).ConfigureAwait(false);
-            }
-            catch (UnauthorizedAccessException) when (attempt < maxAttempts)
-            {
-                await BackoffAsync(attempt, cancellationToken).ConfigureAwait(false);
-            }
-            finally
-            {
-                // A failed open leaves nothing to clean; a successful open is owned by LockHandle.
-                if (handle is not null) { /* transferred to LockHandle on success only */ }
-            }
+        }
+        catch
+        {
+            // 打开锁文件失败或等待被取消时，让下一次访问可以继续。
+            semaphore.Release();
+            throw;
         }
     }
 

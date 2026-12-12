@@ -1,18 +1,20 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using WinMux.Shell.Chrome;
 using WinMux.Shell.Cwd;
 using WinMux.Shell.Localization;
 
 namespace WinMux.Shell;
 
-/// <summary>A visible, reversible setup surface for the cwd reporters required by ADR 0004.</summary>
+/// <summary>显示各 Shell 的工作目录集成状态并提供安装入口。</summary>
 internal sealed class CwdIntegrationWindow : Window
 {
     private readonly ProfileInstaller _installer;
     private readonly StackPanel _results = new() { Spacing = 8 };
     private readonly Button _install = new() { Content = Loc.T("Install Windows integrations", "安装 Windows 集成"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
 
+    /// <summary>使用当前应用主题构建工作目录设置弹窗。</summary>
     public CwdIntegrationWindow(ProfileInstaller installer, ProfileInstallationReport report)
     {
         _installer = installer;
@@ -22,7 +24,7 @@ internal sealed class CwdIntegrationWindow : Window
         MinWidth = 520;
         MinHeight = 360;
         ShowInTaskbar = false;
-        Background = new SolidColorBrush(Color.FromRgb(0x18, 0x18, 0x25));
+        Background = Palette.DialogBrush;
 
         var explanation = new TextBlock
         {
@@ -31,6 +33,7 @@ internal sealed class CwdIntegrationWindow : Window
                 "只有在 Shell 主动报告时，WinMux 才能把 PowerShell 和 WSL 还原到最近使用的目录。"
                 + "安装程序会追加一段带标记的导入语句，并备份现有的 Windows 配置文件；WSL 仍需手动设置。"),
             TextWrapping = TextWrapping.Wrap,
+            Foreground = Palette.TextBrush,
         };
         _install.Click += (_, _) => Refresh(_installer.Install());
         var close = new Button { Content = Loc.T("Close", "关闭"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
@@ -40,12 +43,22 @@ internal sealed class CwdIntegrationWindow : Window
         {
             Margin = new Thickness(18),
             Spacing = 14,
-            Children = { explanation, _install, _results, close },
+            Children = { explanation, _install, _results },
         };
-        Content = new ScrollViewer { Content = panel };
+        _install.Classes.Add(Chrome.Theme.DialogButton);
+        close.Classes.Add(Chrome.Theme.DialogButton);
+        var footer = new Border
+        {
+            Background = Palette.DialogFooterBrush,
+            Padding = new Thickness(18, 10),
+            Child = close,
+        };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        Content = new DockPanel { Children = { footer, new ScrollViewer { Content = panel } } };
         Refresh(report);
     }
 
+    /// <summary>刷新集成状态及安装按钮的可用性。</summary>
     private void Refresh(ProfileInstallationReport report)
     {
         _results.Children.Clear();
@@ -62,6 +75,7 @@ internal sealed class CwdIntegrationWindow : Window
             {
                 Text = $"{DisplayName(status.Shell)} — {state}\n{status.Message}",
                 TextWrapping = TextWrapping.Wrap,
+                Foreground = status.State == ProfileInstallState.Failed ? Palette.DangerBrush : Palette.TextBrush,
             });
         }
 
@@ -70,6 +84,7 @@ internal sealed class CwdIntegrationWindow : Window
             status.State is ProfileInstallState.NotInstalled or ProfileInstallState.Failed);
     }
 
+    /// <summary>返回集成状态列表中显示的 Shell 名称。</summary>
     private static string DisplayName(CwdProfileShell shell) => shell switch
     {
         CwdProfileShell.WindowsPowerShell => "Windows PowerShell 5.1",

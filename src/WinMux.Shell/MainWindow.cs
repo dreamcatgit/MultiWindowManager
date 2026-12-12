@@ -461,6 +461,10 @@ internal sealed partial class MainWindow : Window
             handoff.TerminalHandoffRequested += (_, _) =>
                 Dispatcher.UIThread.Post(() => _ = OpenTerminalHereAsync(runtime));
         }
+        if (runtime is FileBrowserPaneRuntime browser)
+        {
+            browser.ScriptRunRequested += path => Run(AddScriptTabsAsync([path], target: pane.Id));
+        }
         if (runtime is IPaneCloseRequest closeRequest)
         {
             closeRequest.CloseRequested += (_, _) =>
@@ -1220,7 +1224,7 @@ internal sealed partial class MainWindow : Window
 
         // Armed is a mode. A mode with no visible state is how a stray keystroke closes a pane.
         _statusPrefixChip.Background = _keymap.IsPrefixArmed ? Palette.AccentBrush : Brushes.Transparent;
-        _statusPrefix.Foreground = _keymap.IsPrefixArmed ? Palette.TextBrush : Palette.MutedTextBrush;
+        _statusPrefix.Foreground = _keymap.IsPrefixArmed ? Palette.OnAccentBrush : Palette.MutedTextBrush;
 
         _statusMessage.Text = _message;
         _statusMessage.IsVisible = _message.Length > 0;
@@ -2207,6 +2211,16 @@ internal sealed partial class MainWindow : Window
     {
         if (paths.Count == 0) return;
 
+        var origin = target ?? (stack is null || stack.Active.Leaves().Any(leaf => leaf.Pane.Id == _tree.Focused)
+            ? _tree.Focused
+            : stack.Active.ActiveLeaf().Pane.Id);
+        if (PaneOf(origin)?.Kind == PaneKind.FileBrowser)
+        {
+            foreach (var path in paths)
+                await AddScriptFromBrowserAsync(origin, path);
+            return;
+        }
+
         if (target is { } targetId &&
             PaneOf(targetId) is { Kind: var kind } targetPane &&
             kind == PaneKind.Empty &&
@@ -2233,6 +2247,51 @@ internal sealed partial class MainWindow : Window
             if (index is int at && stack is not null)
                 MoveTabToGroup(pane.Id, stack, at + i);
         }
+    }
+
+    /// <summary>将目录中运行的脚本放到左侧终端组，必要时创建左侧窗格。</summary>
+    private async Task AddScriptFromBrowserAsync(PaneId browser, string path)
+    {
+        if (_tree.Find(browser) is null) return;
+
+        var pane = ScriptPaneFactory.Create(path);
+        var message = Localization.Loc.T("ran " + Path.GetFileName(path), "已运行 " + Path.GetFileName(path));
+        var runtime = await CreateNewRuntimeAsync(pane);
+        if (_tree.Find(browser) is not { } leaf)
+        {
+            await runtime.DisposeAsync();
+            return;
+        }
+
+        // 启动终端期间可能另一个脚本已经创建左侧窗格，提交布局时重新查找。
+        var terminal = FindTerminalLeftOfBrowser(leaf);
+        var existingStack = terminal is { } idToJoin ? _tree.Find(idToJoin)?.Parent as StackNode : null;
+        var id = terminal is { } existing
+            ? _tree.AddTab(existing, pane)
+            : _tree.Split(browser, SplitDirection.Columns, pane, before: true);
+        if (terminal is not null && existingStack is null && _tree.Find(id)?.Parent is StackNode scriptStack)
+            scriptStack.TabStrip = Settings.ShellSettings.Current.DefaultTabPlacement;
+        AddRuntime(pane, runtime);
+        _message = message;
+        Relayout();
+        runtime.Focus();
+    }
+
+    /// <summary>沿目录窗格的祖先向上查找左侧终端，跳过包含文件浏览器的标签组。</summary>
+    internal static PaneId? FindTerminalLeftOfBrowser(LeafNode browser)
+    {
+        for (LayoutNode branch = browser; branch.Parent is { } parent; branch = parent)
+        {
+            if (parent is not SplitNode { Direction: SplitDirection.Columns } split) continue;
+            for (var i = split.IndexOf(branch) - 1; i >= 0; i--)
+            {
+                var terminal = split.Children[i].ActiveLeaf();
+                if (terminal.Pane.Kind == PaneKind.Terminal &&
+                    (terminal.Parent is not StackNode group || group.Leaves().All(tab => tab.Pane.Kind == PaneKind.Terminal)))
+                    return terminal.Pane.Id;
+            }
+        }
+        return null;
     }
 
     /// <summary>

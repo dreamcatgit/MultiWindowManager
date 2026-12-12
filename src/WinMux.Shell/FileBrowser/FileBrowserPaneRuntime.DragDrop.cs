@@ -336,7 +336,7 @@ internal sealed partial class FileBrowserPaneRuntime
         });
         _ = RunNavigationAsync(
             (model, token) => model.Transfer(drop.From, drop.Entries, drop.TargetDirectory, isMove, token, progress),
-            isMove ? "Moving…" : "Copying…");
+            isMove ? Loc.T("Moving…", "正在移动…") : Loc.T("Copying…", "正在复制…"));
     }
 
     private void ShowDropHighlight(DropPlan? plan)

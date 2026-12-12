@@ -79,7 +79,7 @@ public sealed class FileBrowserOperationTests : IDisposable
         Assert.True(model.NavigateTo(inner));
 
         Assert.False(model.Paste());
-        Assert.Contains("into itself", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("into itself", "到自身"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
         Assert.True(Directory.Exists(outer));
         Assert.True(Directory.Exists(inner));
     }
@@ -91,7 +91,7 @@ public sealed class FileBrowserOperationTests : IDisposable
         var model = CreateModel();
 
         Assert.False(model.CreateDirectory(@"..\escaped"));
-        Assert.Contains("separator", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("separator", "分隔符"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
         Assert.False(Directory.Exists(Path.Combine(Path.GetTempPath(), "escaped")));
     }
 
@@ -134,7 +134,7 @@ public sealed class FileBrowserOperationTests : IDisposable
         Assert.True(model.DeleteSelected(permanent: false));
 
         Assert.Equal([(file, false)], _trash.Sent);
-        Assert.Contains("Recycle Bin", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("Recycle Bin", "回收站"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public sealed class FileBrowserOperationTests : IDisposable
 
         Assert.True(File.Exists(file));
         Assert.False(File.Exists(Path.Combine(_root, "stay (2).txt")));
-        Assert.Contains("already here", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("already here", "已在此处"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -303,7 +303,7 @@ public sealed class FileBrowserOperationTests : IDisposable
         Assert.False(File.Exists(a));
         Assert.False(File.Exists(b));
         Assert.True(File.Exists(keep));
-        Assert.Contains("2 items", model.StatusMessage!);
+        Assert.Contains(Localization.Loc.T("2 items", "2 项"), model.StatusMessage!);
     }
 
     [Fact]
@@ -326,10 +326,10 @@ public sealed class FileBrowserOperationTests : IDisposable
         var model = CreateModel();
 
         Assert.False(model.DeleteSelected(permanent: false));
-        Assert.Contains("Select something", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("Select something", "请先选择"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
 
         Assert.False(model.RenameSelected("new"));
-        Assert.Contains("Select something", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("Select something", "请先选择"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -339,7 +339,7 @@ public sealed class FileBrowserOperationTests : IDisposable
 
         Assert.False(model.CanModify);
         Assert.False(model.CreateDirectory("nope"));
-        Assert.Contains("read-only", model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(Localization.Loc.T("read-only", "只读"), model.StatusMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     // ---- helpers ---------------------------------------------------------------------

@@ -19,6 +19,7 @@
 
 .PARAMETER Destination
     便携文件夹位置，默认 artifacts\portable\WinMux-<版本>-portable-win-x64。
+    默认按版本分目录。同版本重新打包会替换产物，并保留 data。
 
 .PARAMETER NoArchive
     只保留文件夹，不生成 ZIP、SHA256 与解包回读校验。
@@ -26,6 +27,9 @@
 .PARAMETER Offline
     无法访问 nuget.org 时使用：忽略不可达源、关闭漏洞审计，并关闭 ReadyToRun
     （crossgen2 包通常需要联网下载）。便携包内容不受影响，只是启动略慢。
+
+.PARAMETER NoPause
+    跳过退出前的回车等待，供自动化调用。
 
 .EXAMPLE
     .\scripts\package-portable.ps1
@@ -50,7 +54,10 @@ param(
     [switch]$NoArchive,
 
     # 离线打包：忽略不可达的包源、关闭漏洞审计、关闭 ReadyToRun。
-    [switch]$Offline
+    [switch]$Offline,
+
+    # 自动化调用时跳过回车等待。
+    [switch]$NoPause
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,15 +65,33 @@ $repo = Split-Path -Parent $PSScriptRoot
 $sourceRoot = Join-Path $repo 'src'
 $shellProject = Join-Path $sourceRoot 'WinMux.Shell\WinMux.Shell.csproj'
 
-# 本机宿主可能只有旧版 SDK；解析一次并放在 PATH 最前，publish.ps1 与它调用的脚本都用同一个。
-. (Join-Path $PSScriptRoot 'WinMux.Dotnet.ps1')
-$dotnetDirectory = Resolve-WinMuxDotnetRoot
-$dotnetExe = Join-Path $dotnetDirectory 'dotnet.exe'
-$env:DOTNET_ROOT = $dotnetDirectory
-$env:PATH = "$dotnetDirectory;$env:PATH"
+function Move-PackageDirectory {
+    param([string]$Source, [string]$Target)
+
+    # 构建刚结束时，安全扫描可能短暂占用新 DLL。重试整体移动，避免拆散包目录。
+    for ($attempt = 1; ; $attempt++) {
+        try {
+            [IO.Directory]::Move($Source, $Target)
+            return
+        }
+        catch {
+            if ($attempt -ge 8) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
 
 $failure = $null
+$stageRoot = $null
+$keepStage = $false
 try {
+    # 本机宿主可能只有旧版 SDK；解析一次并放在 PATH 最前，供发布脚本复用。
+    . (Join-Path $PSScriptRoot 'WinMux.Dotnet.ps1')
+    $dotnetDirectory = Resolve-WinMuxDotnetRoot
+    $dotnetExe = Join-Path $dotnetDirectory 'dotnet.exe'
+    $env:DOTNET_ROOT = $dotnetDirectory
+    $env:PATH = "$dotnetDirectory;$env:PATH"
+
     # MinVer 的警告会混进 msbuild 的 stdout, 只接受真正的版本号行;
     # 否则警告会被当成版本号拼进文件夹和压缩包名里.
     # 读版本时临时放宽 ErrorActionPreference: 调用方一旦重定向 stderr, 原生命令的警告会被
@@ -89,6 +114,32 @@ try {
     $name = "WinMux-$version-portable-win-x64"
     if (-not $Destination) { $Destination = Join-Path $repo "artifacts\portable\$name" }
     $Destination = [IO.Path]::GetFullPath($Destination)
+    if ($Destination -eq [IO.Path]::GetPathRoot($Destination)) {
+        throw '请将打包目标设为子目录。'
+    }
+    $Destination = $Destination.TrimEnd('\', '/')
+    $finalDestination = $Destination
+    $name = Split-Path -Leaf $finalDestination
+    if (Test-Path -LiteralPath $finalDestination) {
+        $existing = Get-Item -LiteralPath $finalDestination -Force
+        if (-not $existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "打包目标必须是普通目录：$finalDestination"
+        }
+        if ($name -ne "WinMux-$version-portable-win-x64") {
+            $versionFile = Join-Path $finalDestination 'PORTABLE-README.txt'
+            if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf) -or
+                (Get-Content -LiteralPath $versionFile -TotalCount 1) -ne "WinMux $version 免安装版（win-x64）") {
+                throw "自定义目标已有其他内容或不同版本，请为 $version 指定新的目录：$finalDestination"
+            }
+        }
+        Write-Host "重新打包同版本：$finalDestination" -ForegroundColor Cyan
+    }
+
+    # 用同卷暂存目录生成完整产物，便于发布成功后重命名替换。
+    $parent = Split-Path -Parent $finalDestination
+    $stageRoot = Join-Path $parent ('.winmux-pack-' + [guid]::NewGuid().ToString('N'))
+    $Destination = Join-Path $stageRoot $name
+    $backup = "$Destination.previous"
 
     Write-Host "正在发布自包含版本 $version（$Configuration, win-x64）..." -ForegroundColor Cyan
 
@@ -177,16 +228,12 @@ WinMux $version 免安装版（win-x64）
     $size = (Get-ChildItem -LiteralPath $Destination -Recurse -File |
         Measure-Object -Property Length -Sum).Sum
     Write-Host ''
-    Write-Host ("便携文件夹：{0}（{1} MB）" -f $Destination, [math]::Round($size / 1MB, 1)) -ForegroundColor Green
 
     if (-not $NoArchive) {
         $archiveDirectory = Join-Path $repo 'artifacts\portable'
         New-Item -ItemType Directory -Path $archiveDirectory -Force | Out-Null
-        $archive = Join-Path $archiveDirectory "$name.zip"
-        # 旧包的校验和也要一起清掉, 否则压缩失败时磁盘上会留一份对不上号的哈希.
-        foreach ($stale in @($archive, "$archive.sha256.txt")) {
-            if (Test-Path -LiteralPath $stale) { Remove-Item -LiteralPath $stale -Force }
-        }
+        $finalArchive = Join-Path $archiveDirectory "$name.zip"
+        $archive = Join-Path $stageRoot "$name.zip"
 
         # 压缩文件夹本身而不是其中的 *：解压得到一个完整目录，而不是把几百个文件倒在桌面。
         # 刚发布完的 exe 可能正被杀毒软件扫描, Windows 上这很常见; 重试而不是留下半个包.
@@ -225,13 +272,51 @@ WinMux $version 免安装版（win-x64）
         $hashPath = "$archive.sha256.txt"
         [IO.File]::WriteAllText($hashPath, "$hash  $name.zip`r`n", [Text.UTF8Encoding]::new($true))
 
-        Write-Host ("便携压缩包：{0}（{1} MB）" -f $archive, [math]::Round($zipSize / 1MB, 1)) -ForegroundColor Green
+    }
+
+    $oldMoved = $false
+    $newMoved = $false
+    try {
+        if (Test-Path -LiteralPath $finalDestination) {
+            # 先整体移走旧包。如果有 DLL 被占用，只报告错误，避免逐个删除导致旧包残缺。
+            Move-PackageDirectory $finalDestination $backup
+            $oldMoved = $true
+        }
+        Move-PackageDirectory $Destination $finalDestination
+        $newMoved = $true
+        $oldData = Join-Path $backup 'data'
+        if ($oldMoved -and (Test-Path -LiteralPath $oldData)) {
+            Move-PackageDirectory $oldData (Join-Path $finalDestination 'data')
+        }
+    }
+    catch {
+        $replaceError = $_.Exception.Message
+        try {
+            if ($newMoved) { Move-PackageDirectory $finalDestination $Destination }
+            if ($oldMoved) { Move-PackageDirectory $backup $finalDestination }
+        }
+        catch {
+            $keepStage = $true
+            throw "替换失败，自动恢复未完成。请保留暂存目录 $stageRoot。原始错误：$replaceError"
+        }
+        throw "无法替换 $finalDestination。若旧版 WinMux 正在运行，请关闭后重试。详细错误：$replaceError"
+    }
+    Write-Host ("便携文件夹：{0}（{1} MB）" -f $finalDestination, [math]::Round($size / 1MB, 1)) -ForegroundColor Green
+    if (-not $NoArchive) {
+        Move-Item -LiteralPath $archive -Destination $finalArchive -Force
+        Move-Item -LiteralPath $hashPath -Destination "$finalArchive.sha256.txt" -Force
+        Write-Host ("便携压缩包：{0}（{1} MB）" -f $finalArchive, [math]::Round($zipSize / 1MB, 1)) -ForegroundColor Green
         Write-Host ("SHA256：{0}" -f $hash)
-        Write-Host ("校验文件：{0}" -f $hashPath)
+        Write-Host ("校验文件：{0}" -f "$finalArchive.sha256.txt")
     }
 
     Write-Host ''
-    Write-Host '发给别人时只需要压缩包：解压后双击 WinMux-Portable.cmd。' -ForegroundColor Green
+    if ($NoArchive) {
+        Write-Host '请在上述文件夹内双击 WinMux-Portable.cmd。' -ForegroundColor Green
+    }
+    else {
+        Write-Host '发给别人时只需要压缩包：解压后双击 WinMux-Portable.cmd。' -ForegroundColor Green
+    }
 }
 catch {
     $failure = $_
@@ -239,13 +324,27 @@ catch {
     Write-Host ("打包失败：" + $_.Exception.Message) -ForegroundColor Red
 }
 finally {
+    if ($stageRoot -and -not $keepStage -and (Test-Path -LiteralPath $stageRoot)) {
+        try {
+            $resolvedStage = (Resolve-Path -LiteralPath $stageRoot).ProviderPath
+            if ($resolvedStage -ne $stageRoot -or (Split-Path -Parent $resolvedStage) -ne $parent) {
+                throw "暂存路径不匹配：$resolvedStage"
+            }
+            Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+        }
+        catch {
+            Write-Warning "无法清理暂存目录 $stageRoot：$($_.Exception.Message)"
+        }
+    }
     # 防闪退：交互运行时成功、失败、异常都停在这里，必须手动按键才退出。
     # 非交互宿主没有控制台，按键无从谈起，因此只跳过等待，不能让脚本再抛一次异常。
-    try {
-        Read-Host '按回车退出' | Out-Null
-    }
-    catch [System.Management.Automation.PSInvalidOperationException] {
-        Write-Host '（当前为非交互环境，跳过等待按键）'
+    if (-not $NoPause) {
+        try {
+            Read-Host '按回车退出' | Out-Null
+        }
+        catch [System.Management.Automation.PSInvalidOperationException] {
+            Write-Host '（当前为非交互环境，跳过等待按键）'
+        }
     }
 }
 

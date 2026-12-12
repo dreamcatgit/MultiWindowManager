@@ -186,7 +186,7 @@ internal sealed class ScriptsWindow : Window
                             {
                                 Text = exists ? meta : Loc.T($"file not found: {entry.Path}", $"找不到文件：{entry.Path}"),
                                 Opacity = 0.55,
-                                Foreground = exists ? Brushes.Gray : Brushes.OrangeRed,
+                                Foreground = exists ? Palette.MutedTextBrush : Palette.DangerBrush,
                             },
                         },
                     },

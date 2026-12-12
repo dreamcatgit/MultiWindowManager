@@ -71,10 +71,10 @@ public sealed class LayoutTree
     // ---------------- structural operations ----------------
 
     /// <summary>
-    /// Split the pane in two, inserting <paramref name="newPane"/> after it.
-    /// <paramref name="ratio"/> is the share the NEW pane receives.
+    /// 拆分目标窗格，并将 <paramref name="ratio"/> 指定的空间比例分给新窗格。
+    /// 默认插在目标后方，设置 <paramref name="before"/> 后改为插在前方。
     /// </summary>
-    public PaneId Split(PaneId target, SplitDirection direction, Pane newPane, double ratio = 0.5)
+    public PaneId Split(PaneId target, SplitDirection direction, Pane newPane, double ratio = 0.5, bool before = false)
     {
         var leaf = Find(target) ?? throw new InvalidOperationException($"No such pane: {target}");
         var incoming = new LeafNode(newPane);
@@ -86,17 +86,18 @@ public sealed class LayoutTree
         {
             int idx = parent.IndexOf(leaf);
             double share = parent.Ratios[idx];
-            parent.InsertChild(idx + 1, incoming, share * ratio);
+            parent.InsertChild(before ? idx : idx + 1, incoming, share * ratio);
             var ratios = parent.Ratios.ToArray();
-            ratios[idx] = share * (1 - ratio);
+            ratios[before ? idx + 1 : idx] = share * (1 - ratio);
             parent.SetRatios(ratios);
         }
         else
         {
-            var split = new SplitNode(direction, [new LeafNode(leaf.Pane), incoming], [1 - ratio, ratio])
-            {
-                Title = ExplicitTabTitle(leaf),
-            };
+            var original = new LeafNode(leaf.Pane);
+            var split = before
+                ? new SplitNode(direction, [incoming, original], [ratio, 1 - ratio])
+                : new SplitNode(direction, [original, incoming], [1 - ratio, ratio]);
+            split.Title = ExplicitTabTitle(leaf);
             Replace(leaf, split);
         }
 

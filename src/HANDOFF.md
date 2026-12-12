@@ -9,6 +9,14 @@ Ordinary startup restores the saved layout without adding CMD. See
 
 ## What just happened
 
+**2026-12-11：** 从文件浏览器运行 PowerShell 脚本时，脚本使用目录左侧的独立终端区。文件浏览器的默认标题、右键菜单和文件操作状态跟随应用语言。
+
+**2026-12-11：** 工作目录设置、暂停脚本和不可用窗格改用共享主题配色。调整次要文字、危险按钮悬停和快捷键提示的对比度，工作目录弹窗的关闭按钮固定在可滚动正文下方。
+
+**2026-12-11：** 免安装打包按 MinVer 版本输出。新版本使用新目录，同版本先在暂存目录验证新产物，再替换旧文件并保留便携数据。
+
+**2026-12-11：** 修复首次直接打开 WinMux.exe 时的启动崩溃。脚本库在获取文件锁前创建数据目录，锁获取失败或取消时释放进程内信号量。
+
 **2026-12-11：** 根目录 `run_dev.ps1` 默认使用 `dotnet watch` 启动 Debug，监听产物写入 `.test/dev-watch`。已验证监听列表、独立构建和隔离配置下的首个窗口启动。修复本地脚本拖放启动，PATH 找不到默认的 PowerShell 7 时改用系统自带的 Windows PowerShell。
 
 **2026-11-04:** published `winmux.renner.dev`: a homepage in `website/` with an interactive layout demo and real 0.8.3 screenshots, docs at `/docs/`, a refreshed README, and credits and trademark notices. `THIRD-PARTY-NOTICES.txt` now includes the native libraries bundled in SkiaSharp and HarfBuzzSharp; the fix ships with the next release. Deploys run on GitHub-hosted `ubuntu-24.04`, because the self-hosted `ts-winmux` runner went offline (owner: public repositories use hosted runners). See `website/README.md`.
