@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Reflection;
 using System.Text;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Cwd;
 
@@ -96,14 +97,14 @@ public sealed class ProfileInstaller
             if (!File.Exists(profile))
             {
                 return new ShellProfileStatus(shell, ProfileInstallState.NotInstalled,
-                    $"The profile does not exist yet. WinMux can create it safely at {profile}.", profile);
+                    Loc.T($"The profile does not exist yet. WinMux can create it safely at {profile}.", $"配置文件尚不存在。WinMux 可在 {profile} 创建该文件。"), profile);
             }
 
             return ProfileContainsMarker(profile)
                 ? new ShellProfileStatus(shell, ProfileInstallState.AlreadyInstalled,
-                    "WinMux cwd reporting is already imported by this profile.", profile)
+                    Loc.T("WinMux cwd reporting is already imported by this profile.", "此配置文件已导入 WinMux 工作目录报告。"), profile)
                 : new ShellProfileStatus(shell, ProfileInstallState.NotInstalled,
-                    $"WinMux cwd reporting is not imported. The installer will append an import for {asset}.", profile);
+                    Loc.T($"WinMux cwd reporting is not imported. The installer will append an import for {asset}.", $"此配置文件尚未导入 WinMux 工作目录报告。安装时会追加对 {asset} 的导入。"), profile);
         }
         catch (Exception ex) when (IsExpectedInstallFailure(ex))
         {
@@ -118,15 +119,15 @@ public sealed class ProfileInstaller
             if (File.Exists(profile) && ProfileContainsMarker(profile))
             {
                 return new ShellProfileStatus(shell, ProfileInstallState.AlreadyInstalled,
-                    "WinMux cwd reporting was already present; no file was changed.", profile);
+                    Loc.T("WinMux cwd reporting was already present; no file was changed.", "已启用 WinMux 工作目录报告，文件保持原样。"), profile);
             }
 
             var escapedAsset = asset.Replace("'", "''", StringComparison.Ordinal);
             var block = $"# >>> {Marker} >>>\r\n. '{escapedAsset}'\r\n# <<< {Marker} <<<";
             var backup = AppendProfileBlock(profile, block);
             var message = backup is null
-                ? "Created the profile and added WinMux cwd reporting."
-                : $"Added WinMux cwd reporting and saved the original profile as {backup}.";
+                ? Loc.T("Created the profile and added WinMux cwd reporting.", "已创建配置文件并添加 WinMux 工作目录报告。")
+                : Loc.T($"Added WinMux cwd reporting and saved the original profile as {backup}.", $"已添加 WinMux 工作目录报告，原配置文件已备份到 {backup}。");
             return new ShellProfileStatus(shell, ProfileInstallState.Installed, message, profile, backup);
         }
         catch (Exception ex) when (IsExpectedInstallFailure(ex))
@@ -143,9 +144,9 @@ public sealed class ProfileInstaller
             var current = _registry.Read(AutoRunName);
             return current.Exists && current.Value?.Contains(Marker, StringComparison.Ordinal) == true
                 ? new ShellProfileStatus(CwdProfileShell.CommandPrompt, ProfileInstallState.AlreadyInstalled,
-                    "WinMux cwd reporting is already included in the current-user cmd AutoRun value.", target)
+                    Loc.T("WinMux cwd reporting is already included in the current-user cmd AutoRun value.", "当前用户的 CMD AutoRun 已包含 WinMux 工作目录报告。"), target)
                 : new ShellProfileStatus(CwdProfileShell.CommandPrompt, ProfileInstallState.NotInstalled,
-                    $"WinMux can preserve the current AutoRun command and append a call to {asset}.", target);
+                    Loc.T($"WinMux can preserve the current AutoRun command and append a call to {asset}.", $"WinMux 可以保留现有的 AutoRun 命令，并追加对 {asset} 的调用。"), target);
         }
         catch (Exception ex) when (IsExpectedInstallFailure(ex))
         {
@@ -162,7 +163,7 @@ public sealed class ProfileInstaller
             if (current.Exists && current.Value?.Contains(Marker, StringComparison.Ordinal) == true)
             {
                 return new ShellProfileStatus(CwdProfileShell.CommandPrompt, ProfileInstallState.AlreadyInstalled,
-                    "WinMux cwd reporting was already present; the registry was not changed.", target);
+                    Loc.T("WinMux cwd reporting was already present; the registry was not changed.", "已启用 WinMux 工作目录报告，注册表保持原样。"), target);
             }
 
             if (asset.Contains('%', StringComparison.Ordinal))
@@ -199,8 +200,8 @@ public sealed class ProfileInstaller
                 ? null
                 : $"HKCU\\Software\\Microsoft\\Command Processor\\{backupName}";
             var message = backup is null
-                ? "Added WinMux cwd reporting to the current-user cmd AutoRun value."
-                : $"Preserved the previous AutoRun value in {backup} and appended WinMux cwd reporting.";
+                ? Loc.T("Added WinMux cwd reporting to the current-user cmd AutoRun value.", "已向当前用户的 CMD AutoRun 添加 WinMux 工作目录报告。")
+                : Loc.T($"Preserved the previous AutoRun value in {backup} and appended WinMux cwd reporting.", $"已将原 AutoRun 值备份到 {backup}，并追加 WinMux 工作目录报告。");
             return new ShellProfileStatus(CwdProfileShell.CommandPrompt, ProfileInstallState.Installed,
                 message, target, backup);
         }
@@ -233,9 +234,10 @@ public sealed class ProfileInstaller
     {
         var source = ToWslPath(asset);
         var quoted = QuoteForBash(source);
-        var instruction =
+        var instruction = Loc.T(
             $"WinMux did not change any WSL file because the active distribution, Linux home, and permissions " +
-            $"cannot be determined safely from Windows. In the intended WSL distribution, add this line to ~/.bashrc: source {quoted}";
+            $"cannot be determined safely from Windows. In the intended WSL distribution, add this line to ~/.bashrc: source {quoted}",
+            $"Windows 无法可靠判断当前 WSL 发行版、Linux 主目录及权限，WinMux 保留现有 WSL 文件。请在目标发行版的 ~/.bashrc 中添加：source {quoted}");
         return new ShellProfileStatus(CwdProfileShell.WslBash, ProfileInstallState.ManualActionRequired,
             instruction, "~/.bashrc");
     }
@@ -433,10 +435,12 @@ public sealed class ProfileInstaller
         }
     }
 
+    /// <summary>用当前语言说明安装失败，并保留原始错误详情。</summary>
     private static ShellProfileStatus Failure(CwdProfileShell shell, string target, Exception error) =>
         new(shell, ProfileInstallState.Failed,
-            $"WinMux could not install cwd reporting for {ShellName(shell)}. Nothing was intentionally removed. " +
-            $"Windows reported: {error.Message}", target);
+            Loc.T($"WinMux could not install cwd reporting for {ShellName(shell)}. Nothing was intentionally removed. " +
+                $"Windows reported: {error.Message}",
+                $"无法为 {ShellName(shell)} 安装 WinMux 工作目录报告。详细信息：{error.Message}"), target);
 
     private static string ShellName(CwdProfileShell shell) => shell switch
     {

@@ -8,6 +8,7 @@ using WinMux.Core;
 using WinMux.Core.Model;
 using WinMux.Core.Session;
 using WinMux.Shell.Scripts;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell;
 
@@ -169,6 +170,10 @@ internal static class Program
         var processStartUtc = self.StartTime.ToUniversalTime();
         var launchDirectory = Environment.CurrentDirectory;
 
+        // 启动错误也需要在 Avalonia 初始化前使用已保存的界面语言。
+        Settings.ShellSettings.Load();
+        Loc.Apply(Settings.ShellSettings.Current.Language);
+
         ShellArguments arguments;
         try
         {
@@ -177,7 +182,7 @@ internal static class Program
         catch (ArgumentException ex)
         {
             Console.Error.WriteLine(ex.Message);
-            showStartupError("WinMux startup arguments are invalid", ex.Message);
+            showStartupError(Loc.T("WinMux startup arguments are invalid", "WinMux 启动参数无效"), ex.Message);
             return 64;
         }
         SingleInstanceLaunch launch;
@@ -187,16 +192,17 @@ internal static class Program
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Threading.WaitHandleCannotBeOpenedException)
         {
-            showStartupError("WinMux could not establish launch ownership", ex.Message);
+            showStartupError(Loc.T("WinMux could not establish launch ownership", "WinMux 无法建立单实例启动连接"), ex.Message);
             return 1;
         }
         using var launchLifetime = launch;
         if (launch.IsPrimary && !WinMuxDataDirectory.IsIsolated &&
             LegacyInstanceProbe.IsListeningAsync().GetAwaiter().GetResult())
         {
-            showStartupError("An older WinMux is already running",
-                "This running version does not support folder-launch forwarding. Close its windows safely " +
-                "before starting the updated WinMux. Your existing session was left alone; no duplicate was started.");
+            showStartupError(Loc.T("An older WinMux is already running", "旧版 WinMux 正在运行"),
+                Loc.T("This running version does not support folder-launch forwarding. Close its windows safely " +
+                    "before starting the updated WinMux. Your existing session was left alone; no duplicate was started.",
+                    "正在运行的版本无法接收打开文件夹的请求。请先安全关闭旧版窗口，再启动新版。现有会话仍保持原状。"));
             return 1;
         }
         if (!launch.IsPrimary)
@@ -208,11 +214,11 @@ internal static class Program
             }
             catch (ArgumentException ex)
             {
-                showStartupError("WinMux is already running", ex.Message);
+                showStartupError(Loc.T("WinMux is already running", "WinMux 已在运行"), ex.Message);
                 return 64;
             }
             var reply = launch.ForwardAsync(request).GetAwaiter().GetResult();
-            if (!reply.Success) showStartupError("WinMux could not open this folder", reply.Message);
+            if (!reply.Success) showStartupError(Loc.T("WinMux could not open this folder", "WinMux 无法打开此文件夹"), reply.Message);
             return reply.Success ? 0 : 1;
         }
         // Only an accepted primary owns crash logging. A rejected warm invocation must not
@@ -228,7 +234,7 @@ internal static class Program
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            showStartupError("WinMux could not move the session to its new place", ex.Message);
+            showStartupError(Loc.T("WinMux could not move the session to its new place", "WinMux 无法迁移会话文件"), ex.Message);
             return 1;
         }
 
@@ -254,7 +260,7 @@ internal static class Program
             Console.Error.WriteLine();
             Console.Error.WriteLine("  " + ex.Message);
             Console.Error.WriteLine();
-            showStartupError("WinMux could not restore the session", ex.Message);
+            showStartupError(Loc.T("WinMux could not restore the session", "WinMux 无法恢复会话"), ex.Message);
             return 1;
         }
 
@@ -271,12 +277,10 @@ internal static class Program
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or ArgumentException)
         {
             Console.Error.WriteLine($"Could not load keymap: {ex.Message}");
-            showStartupError("WinMux could not load the keymap", ex.Message);
+            showStartupError(Loc.T("WinMux could not load the keymap", "WinMux 无法加载快捷键配置"), ex.Message);
             return 2;
         }
 
-        // Avalonia chooses its graphics backend before App.Initialize runs.
-        Settings.ShellSettings.Load();
         _ = QueueStartup(arguments, restored, launch);
         return BuildAvaloniaApp(snapshot, sessionPath, keymap, restored, notices, launch,
             processStartUtc, !WinMuxDataDirectory.IsIsolated).StartWithClassicDesktopLifetime(argv);
@@ -358,8 +362,9 @@ internal static class Program
         {
             if (SessionPath is not null || KeymapPath is not null || NoPrefix)
                 throw new ArgumentException(
-                    "Session and keymap startup arguments cannot be applied to an existing WinMux. " +
-                    "Open the session or settings inside WinMux, or close all WinMux windows before launching with these arguments.");
+                    Loc.T("Session and keymap startup arguments cannot be applied to an existing WinMux. " +
+                        "Open the session or settings inside WinMux, or close all WinMux windows before launching with these arguments.",
+                        "会话和快捷键启动参数无法应用到正在运行的 WinMux。请在应用内打开会话或设置，或关闭所有窗口后带这些参数重新启动。"));
             return new LaunchRequest(OpenDirectory ?? launchDirectory);
         }
 
@@ -378,36 +383,36 @@ internal static class Program
                 else if (args[index].Equals("--keymap", StringComparison.OrdinalIgnoreCase))
                 {
                     if (++index >= args.Length || args[index].StartsWith("--", StringComparison.Ordinal))
-                        throw new ArgumentException("--keymap requires a JSON file path.");
+                        throw new ArgumentException(Loc.T("--keymap requires a JSON file path.", "--keymap 需要指定 JSON 文件路径。"));
                     keymap = args[index];
                 }
                 else if (args[index].Equals("--open-directory", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (directory is not null) throw new ArgumentException("Specify --open-directory only once.");
+                    if (directory is not null) throw new ArgumentException(Loc.T("Specify --open-directory only once.", "--open-directory 只能指定一次。"));
                     if (++index >= args.Length || args[index].StartsWith("--", StringComparison.Ordinal))
-                        throw new ArgumentException("--open-directory requires a folder path.");
+                        throw new ArgumentException(Loc.T("--open-directory requires a folder path.", "--open-directory 需要指定文件夹路径。"));
                     directory = args[index];
                     if (string.IsNullOrWhiteSpace(directory))
-                        throw new ArgumentException("--open-directory requires a non-empty folder path.");
+                        throw new ArgumentException(Loc.T("--open-directory requires a non-empty folder path.", "--open-directory 的文件夹路径不能为空。"));
                     try { directory = Path.GetFullPath(directory, launchDirectory ?? Environment.CurrentDirectory); }
                     catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
                     {
-                        throw new ArgumentException("--open-directory has an invalid folder path: " + ex.Message);
+                        throw new ArgumentException(Loc.T("--open-directory has an invalid folder path: ", "--open-directory 指定的文件夹路径无效：") + ex.Message);
                     }
                     if (directory.StartsWith(@"\\", StringComparison.Ordinal))
-                        throw new ArgumentException("--open-directory cannot use a UNC folder as CMD's working directory. Use a mapped drive.");
+                        throw new ArgumentException(Loc.T("--open-directory cannot use a UNC folder as CMD's working directory. Use a mapped drive.", "CMD 无法将 UNC 路径设为工作目录。请用映射的驱动器。"));
                     if (new LaunchRequest(directory).ValidationError() is { } error)
                         throw new ArgumentException(error);
                 }
                 else if (!args[index].StartsWith('-'))
                 {
-                    if (session is not null) throw new ArgumentException("Specify only one session file.");
+                    if (session is not null) throw new ArgumentException(Loc.T("Specify only one session file.", "只能指定一个会话文件。"));
                     session = args[index];
                 }
-                else throw new ArgumentException("Unknown startup argument: " + args[index]);
+                else throw new ArgumentException(Loc.T("Unknown startup argument: ", "未知启动参数：") + args[index]);
             }
             if (session is not null && directory is not null)
-                throw new ArgumentException("--open-directory cannot be combined with an explicit session file.");
+                throw new ArgumentException(Loc.T("--open-directory cannot be combined with an explicit session file.", "--open-directory 不能与会话文件同时指定。"));
             return new ShellArguments(session, keymap, noPrefix, directory);
         }
     }

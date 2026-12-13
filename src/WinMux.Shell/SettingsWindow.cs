@@ -600,43 +600,57 @@ internal sealed class SettingsWindow : Window
     {
         var state = ClaudeCodeNotifications.Inspect(ClaudeCodeNotifications.DefaultPath());
 
+        var title = Loc.T("Claude Code notifications", "Claude Code 通知");
         if (state.Problem is not null)
         {
-            await new NoticeWindow("Claude Code notifications", state.Problem).ShowDialog(this);
+            var instruction = Loc.T(state.Problem,
+                $"无法读取 JSON 配置文件 {state.Path}。如需手动设置，请添加 \"{ClaudeCodeNotifications.Key}\": \"{ClaudeCodeNotifications.Channel}\"。"
+                + (state.ProblemDetail is { } detail ? $"\n\n详细信息：{detail}" : string.Empty));
+            await new NoticeWindow(title, instruction).ShowDialog(this);
             return;
         }
 
         if (state.IsSetUp)
         {
             await new NoticeWindow(
-                "Claude Code notifications",
-                $"Claude Code is already set to send notifications WinMux can show " +
-                $"({ClaudeCodeNotifications.Key} is \"{state.Current}\" in {state.Path}).").ShowDialog(this);
+                title,
+                Loc.T($"Claude Code is already set to send notifications WinMux can show " +
+                    $"({ClaudeCodeNotifications.Key} is \"{state.Current}\" in {state.Path}).",
+                    $"Claude Code 已配置为发送 WinMux 可显示的通知。配置文件 {state.Path} 中的 {ClaudeCodeNotifications.Key} 为 \"{state.Current}\"。"))
+                .ShowDialog(this);
             return;
         }
 
         var confirmed = await NoticeWindow.ConfirmAsync(
             this,
-            "Send Claude Code's notifications to WinMux",
-            $"Claude Code only sends desktop notifications to terminals it recognises. WinMux will set " +
+            Loc.T("Send Claude Code's notifications to WinMux", "将 Claude Code 通知发送到 WinMux"),
+            Loc.T($"Claude Code only sends desktop notifications to terminals it recognises. WinMux will set " +
             $"{ClaudeCodeNotifications.Key} to \"{ClaudeCodeNotifications.Channel}\" in\n\n{state.Path}\n\n" +
             (state.Current is null ? "It is not set at the moment. " : $"It is \"{state.Current}\" at the moment. ") +
             (state.Exists ? "Every other setting is kept, and the current file is saved beside it as a backup. " : "") +
             "Claude Code sessions already running pick it up when they are restarted.",
-            "Set it");
+                $"Claude Code 只会向它识别的终端发送桌面通知。WinMux 会在以下文件中将 {ClaudeCodeNotifications.Key} " +
+                $"设为 \"{ClaudeCodeNotifications.Channel}\"：\n\n{state.Path}\n\n" +
+                (state.Current is null ? "目前尚未设置。 " : $"当前值为 \"{state.Current}\"。 ") +
+                (state.Exists ? "其他设置会保留，原文件会在同一目录备份。 " : "") +
+                "正在运行的 Claude Code 会话在重启后使用新设置。"),
+            Loc.T("Set it", "应用设置"));
         if (!confirmed) return;
 
         try
         {
             ClaudeCodeNotifications.Apply(state.Path);
             await new NoticeWindow(
-                "Claude Code notifications",
-                "Done. When Claude Code needs you in a pane you are not looking at, WinMux will show a " +
-                "Windows notification; click it to go straight to that pane.").ShowDialog(this);
+                title,
+                Loc.T("Done. When Claude Code needs you in a pane you are not looking at, WinMux will show a " +
+                    "Windows notification; click it to go straight to that pane.",
+                    "设置完成。其他窗格中的 Claude Code 需要你操作时，WinMux 会显示 Windows 通知。点击通知即可切换到对应窗格。"))
+                .ShowDialog(this);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            await new NoticeWindow("Claude Code notifications", $"The file was not changed. {ex.Message}").ShowDialog(this);
+            await new NoticeWindow(title, Loc.T($"The file was not changed. {ex.Message}",
+                $"配置文件未修改。{ex.Message}")).ShowDialog(this);
         }
     }
 

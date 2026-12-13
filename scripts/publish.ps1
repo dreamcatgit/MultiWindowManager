@@ -185,7 +185,7 @@ arrows to move focus, c for a tab, v for a tab group with tabs down the side, x 
 foreign-app-quirks.json beside this file is yours to edit; it maps applications to an
 embedding strategy and a window-selection rule.
 
-Source and issues: https://github.com/rennerdo30/winmux
+Source and issues: https://github.com/dreamcatgit/MultiWindowManager
 MIT licensed; see LICENSE. The components shipped alongside it are listed in
 THIRD-PARTY-NOTICES.txt.
 

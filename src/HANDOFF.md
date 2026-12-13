@@ -3,11 +3,15 @@
 ## Where we are
 
 **WinMux 0.8.3 is published**, from `dea0b00`, as the latest stable release:
-[installer, zip and checksums](https://github.com/rennerdo30/winmux/releases/tag/v0.8.3).
+[installer, zip and checksums](https://github.com/dreamcatgit/MultiWindowManager/releases/tag/v0.8.3).
 Ordinary startup restores the saved layout without adding CMD. See
 [ADR 0041](docs/adr/0041-explicit-startup-folder-intent.md).
 
 ## What just happened
+
+**2026-12-13：** `Product.props` 扩展为产品、关于页、安装器、更新源和 GitHub 仓库资料的公共配置入口，支持按名称加载构建分档。中英文 README 均展示主界面与新建窗口截图。
+
+**2026-12-13：** 文件浏览器工具栏改为导航、地址和系统目录选择。新建文件夹与打开终端留在右键菜单，远程连接标识继续显示。关闭确认及其他弹窗的应用提示文字按界面语言显示，启动错误会先读取语言设置。
 
 **2026-12-13：** 根目录 `Product.props` 统一提供版本、显示名称和图标。SDK、MSBuild 共享设置和应用图标资源移到根目录，安装器读取同一套产品属性。
 
@@ -25,13 +29,13 @@ Ordinary startup restores the saved layout without adding CMD. See
 
 **2026-11-04:** published `winmux.renner.dev`: a homepage in `website/` with an interactive layout demo and real 0.8.3 screenshots, docs at `/docs/`, a refreshed README, and credits and trademark notices. `THIRD-PARTY-NOTICES.txt` now includes the native libraries bundled in SkiaSharp and HarfBuzzSharp; the fix ships with the next release. Deploys run on GitHub-hosted `ubuntu-24.04`, because the self-hosted `ts-winmux` runner went offline (owner: public repositories use hosted runners). See `website/README.md`.
 
-**2026-10-22:** [PR 1](https://github.com/rennerdo30/winmux/pull/1) fixed WM-20:
+**2026-10-22:** [PR 1](https://github.com/dreamcatgit/MultiWindowManager/pull/1) fixed WM-20:
 restore alone queues no terminal; `--open-directory <folder>` explicitly opens one
 on cold or warm startup, and bare warm forwarding remains. Existing saved tabs stay.
-[PR 2](https://github.com/rennerdo30/winmux/pull/2) fixed WM-21 test scheduling and
+[PR 2](https://github.com/dreamcatgit/MultiWindowManager/pull/2) fixed WM-21 test scheduling and
 failure reporting without changing product save behavior or timing bounds.
 Separate Sol and Claude reviews approved both bundles.
-[Release CI 39677781999](https://github.com/rennerdo30/winmux/actions/runs/39677781999)
+[Release CI 39677781999](https://github.com/dreamcatgit/MultiWindowManager/actions/runs/39677781999)
 passed: **1,359 tests passed, 6 live FTP/SFTP skips**, package and installer
 install/uninstall. Downloaded zip/setup SHA-256 values match checksums.txt; packaged
 shell reports `0.8.3+dea0b00...`, GUI/CLI PE subsystems verified. GitHub latest API

@@ -503,7 +503,9 @@ internal sealed class ConnectionsWindow : Window
         }
         catch (ConnectionSourceException exception)
         {
-            await new NoticeWindow(result.Source.DisplayName, exception.Message).ShowDialog(this);
+            await new NoticeWindow(result.Source.DisplayName,
+                Loc.T($"Could not read the saved credentials. {exception.Message}",
+                    $"无法读取已保存的凭据。详细信息：{exception.Message}")).ShowDialog(this);
             return;
         }
 

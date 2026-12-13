@@ -56,7 +56,7 @@ public sealed class SingleInstanceLaunchTests
         primary.Dispose();
         var failure = await reply;
         Assert.False(failure.Success);
-        Assert.Contains("stopped during startup", failure.Message);
+        Assert.Contains(Localization.Loc.T("stopped during startup", "在启动期间停止"), failure.Message);
         release.SetResult();
     }
 
@@ -68,7 +68,7 @@ public sealed class SingleInstanceLaunchTests
         using var secondary = SingleInstanceLaunch.Open(endpoint);
         var reply = await secondary.ForwardAsync(Request(), TimeSpan.FromMilliseconds(150));
         Assert.False(reply.Success);
-        Assert.Contains("No duplicate instance was started", reply.Message);
+        Assert.Contains(Localization.Loc.T("No duplicate instance was started", "仍使用原有 WinMux 实例"), reply.Message);
         Assert.False(secondary.IsPrimary);
         using var third = SingleInstanceLaunch.Open(endpoint);
         Assert.False(third.IsPrimary);

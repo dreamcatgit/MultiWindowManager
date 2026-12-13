@@ -1,4 +1,5 @@
 using WinMux.Platform;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Panes;
 
@@ -10,6 +11,7 @@ internal static class TerminalCloseProtection
 {
     internal sealed record Assessment(bool RequiresConfirmation, string Description);
 
+    /// <summary>检查进程是否仍在运行，并生成当前界面语言的关闭提示。</summary>
     internal static IReadOnlyDictionary<int, Assessment> Inspect(
         IEnumerable<int> roots, IProcessInspector inspector)
     {
@@ -20,20 +22,21 @@ internal static class TerminalCloseProtection
             var snapshot = inspector.SnapshotProcesses(out var error);
             return ids.ToDictionary(id => id, id => string.IsNullOrWhiteSpace(error)
                 ? Assess(id, snapshot)
-                : new Assessment(true, "could not check running programs: " + error));
+                : InspectionFailed(error));
         }
         catch (Exception ex)
         {
             return ids.ToDictionary(id => id,
-                _ => new Assessment(true, "could not check running programs: " + ex.Message));
+                _ => InspectionFailed(ex.Message));
         }
     }
 
+    /// <summary>由一次进程快照判断终端是否需要关闭确认。</summary>
     internal static Assessment Assess(int root, IReadOnlyList<ProcessSnapshotEntry> snapshot)
     {
         var process = snapshot.FirstOrDefault(entry => entry.ProcessId == root);
         // A successful fresh snapshot that no longer contains the process means it exited.
-        if (process.ProcessId == 0) return new(false, "terminal has exited");
+        if (process.ProcessId == 0) return new(false, Loc.T("terminal has exited", "终端已退出"));
 
         var children = snapshot.GroupBy(entry => entry.ParentProcessId)
             .ToDictionary(group => group.Key, group => group.ToArray());
@@ -58,11 +61,17 @@ internal static class TerminalCloseProtection
         // WSL's Linux children cannot be seen in this snapshot; protect WSL conservatively too.
         if (!IdleShell(process.ExecutableName)) programs.Add(process.ExecutableName);
         if (process.ExecutableName.Equals("wsl.exe", StringComparison.OrdinalIgnoreCase))
-            return new(true, "wsl.exe session (Linux programs cannot be checked from Windows)");
+            return new(true, Loc.T("wsl.exe session (Linux programs cannot be checked from Windows)",
+                "wsl.exe 会话（Windows 无法检查其中运行的 Linux 程序）"));
         return programs.Count == 0
-            ? new(false, "shell has no running child programs")
-            : new(true, "running programs: " + string.Join(", ", programs.Order(StringComparer.OrdinalIgnoreCase)));
+            ? new(false, Loc.T("shell has no running child programs", "Shell 中没有正在运行的子程序"))
+            : new(true, Loc.T("running programs: ", "正在运行的程序：") +
+                string.Join(Loc.T(", ", "、"), programs.Order(StringComparer.OrdinalIgnoreCase)));
     }
+
+    /// <summary>检查失败时保留原始错误详情，并要求用户确认关闭。</summary>
+    private static Assessment InspectionFailed(string detail) =>
+        new(true, Loc.T("could not check running programs: ", "无法检查正在运行的程序：") + detail);
 
     private static bool IdleShell(string name) =>
         name.Equals("cmd.exe", StringComparison.OrdinalIgnoreCase) ||

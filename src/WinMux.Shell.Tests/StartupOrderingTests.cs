@@ -26,8 +26,8 @@ public sealed class StartupOrderingTests
 
         Assert.Equal(64, code);
         var error = Assert.Single(errors);
-        Assert.Equal("WinMux is already running", error.Title);
-        Assert.Contains("cannot be applied", error.Message);
+        Assert.Equal(Localization.Loc.T("WinMux is already running", "WinMux 已在运行"), error.Title);
+        Assert.Contains(Localization.Loc.T("cannot be applied", "无法应用"), error.Message);
         Assert.Equal(0, Volatile.Read(ref forwarded));
         Assert.Equal(0, crashLogInstalls); // No ProcessExit hook can later create/append/rotate crash.log.
     }

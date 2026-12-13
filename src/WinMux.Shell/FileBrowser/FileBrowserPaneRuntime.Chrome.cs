@@ -16,8 +16,8 @@ namespace WinMux.Shell.FileBrowser;
 /// <para>
 /// <b>Where it is.</b> Two browsers side by side looked identical whether one was the local disk and
 /// the other a server on another continent — a pane inside a split has no tab strip, so its title
-/// never shows. The location badge says it on the pane itself: <i>This PC</i>, <i>Network share</i>,
-/// or the protocol and the account on the server, with plain FTP marked as unencrypted.
+/// never shows. The remote location badge names the protocol and account, and marks plain FTP
+/// as unencrypted.
 /// </para>
 ///
 /// <para>
@@ -39,6 +39,7 @@ internal sealed partial class FileBrowserPaneRuntime
 
     private readonly Border _location = new()
     {
+        IsVisible = false,
         Padding = new Thickness(10, 0),
         Margin = new Thickness(6, 0, 0, 0),
         CornerRadius = Chrome.Palette.ControlRadius,
@@ -287,37 +288,24 @@ internal sealed partial class FileBrowserPaneRuntime
 
     // ---- location and connection ------------------------------------------------------------
 
-    /// <summary>Say what this pane is a view of. Called whenever the location or connection changes.</summary>
+    /// <summary>显示远程连接和明文 FTP 状态，本地目录仅显示地址。</summary>
     private void UpdateLocation()
     {
-        string text;
-        string tip;
+        if (_target is not { } target) return;
+
+        _location.IsVisible = true;
+        var port = target.Port > 0 && target.Port != DefaultPort(target) ? $":{target.Port}" : string.Empty;
+        var who = target.User.Length > 0 ? $"{target.User}@{target.Host}{port}" : $"{target.Host}{port}";
+        var text = $"{target.Scheme.ToUpperInvariant()} · {who}";
+        var tip = Loc.T($"A server: {target.Display}{port}", $"服务器：{target.Display}{port}");
         IBrush foreground = Chrome.Palette.TextBrush;
 
-        if (_target is { } target)
+        if (_fileSystem is Remote.FtpFileBrowserFileSystem ftp && _model is not null && !ftp.IsEncrypted)
         {
-            var port = target.Port > 0 && target.Port != DefaultPort(target) ? $":{target.Port}" : string.Empty;
-            var who = target.User.Length > 0 ? $"{target.User}@{target.Host}{port}" : $"{target.Host}{port}";
-            text = $"{target.Scheme.ToUpperInvariant()} · {who}";
-            tip = Loc.T($"A server: {target.Display}{port}", $"服务器：{target.Display}{port}");
-
-            if (_fileSystem is Remote.FtpFileBrowserFileSystem ftp && _model is not null && !ftp.IsEncrypted)
-            {
-                // Said on the pane, not only when signing in: the files go in clear text too.
-                text += Loc.T(" · not encrypted", " · 未加密");
-                tip += Loc.T(". This connection is plain FTP: the password and every file travel unencrypted.",
-                    "。此连接是明文 FTP：密码和所有文件都以未加密方式传输。");
-                foreground = Chrome.Palette.DangerBrush;
-            }
-        }
-        else
-        {
-            var directory = _model?.CurrentDirectory ?? _fallbackDirectory;
-            var share = directory.StartsWith(@"\\", StringComparison.Ordinal);
-            text = share ? Loc.T("Network share", "网络共享") : Loc.T("This PC", "此电脑");
-            tip = share
-                ? Loc.T("A Windows network share, reached through Windows itself", "通过 Windows 本身访问的 Windows 网络共享")
-                : Loc.T("This computer's own disks", "这台计算机自己的磁盘");
+            text += Loc.T(" · not encrypted", " · 未加密");
+            tip += Loc.T(". This connection is plain FTP: the password and every file travel unencrypted.",
+                "。此连接是明文 FTP：密码和所有文件都以未加密方式传输。");
+            foreground = Chrome.Palette.DangerBrush;
         }
 
         _locationText.Text = text;

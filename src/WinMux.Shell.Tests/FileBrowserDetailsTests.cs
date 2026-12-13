@@ -24,6 +24,42 @@ public sealed class FileBrowserDetailsTests : IDisposable
 
     // ---- columns and sorting --------------------------------------------------------------
 
+    /// <summary>本地地址栏使用剩余宽度，文件夹与终端操作保留在右键菜单。</summary>
+    [Theory]
+    [InlineData(300)]
+    [InlineData(640)]
+    public Task Local_toolbar_prioritizes_address_and_keeps_browse_visible(int width) => Headless.RunAsync(async () =>
+    {
+        await using var runtime = new FileBrowserPaneRuntime(CreatePane(), _root);
+        await runtime.InitializeAsync(CancellationToken.None);
+        var window = new Window { Width = width, Height = 420, Content = runtime.View };
+        try
+        {
+            window.Show();
+            window.UpdateLayout();
+            var toolbar = Assert.Single(Assert.IsType<Grid>(runtime.View).Children.OfType<Grid>(),
+                grid => Grid.GetRow(grid) == 0);
+            var address = Assert.Single(toolbar.Children.OfType<TextBox>());
+            var browse = Assert.Single(toolbar.Children.OfType<Button>(),
+                button => Equals(button.Content, Loc.T("Browse…", "浏览")));
+
+            Assert.Equal(3, toolbar.Children.OfType<Button>().Count());
+            Assert.DoesNotContain(toolbar.Children.OfType<Border>(), badge => badge.IsVisible);
+            Assert.True(address.Bounds.Width > 100);
+            Assert.True(address.Bounds.Right <= browse.Bounds.Left);
+            Assert.True(browse.IsVisible && browse.Bounds.Right <= toolbar.Bounds.Width);
+
+            var list = Assert.Single(runtime.View.GetVisualDescendants().OfType<ListBox>());
+            var menu = list.ContextMenu!.Items.OfType<MenuItem>();
+            Assert.Contains(menu, item => Equals(item.Header, Loc.T("New folder", "新建文件夹")));
+            Assert.Contains(menu, item => Equals(item.Header, Loc.T("Open terminal here", "在此处打开终端")));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
+
     [Fact]
     public void Local_entries_carry_their_size_and_date()
     {

@@ -48,7 +48,7 @@ Open `release-github.ps1` in the project root and edit the config block:
 
 | Variable | Default | Change to |
 | --- | --- | --- |
-| `$ConfigGitHubRepoUrl` | `https://github.com/dreamcatgit/MultiWindowManager.git` | Your own GitHub repository; HTTPS is recommended so token push works |
+| `$ConfigGitHubRepoUrl` | empty | Optional GitHub URL override. Defaults to `RepositoryUrl` in `Product.props` |
 | `$ConfigPrimaryRepoUrl` | Internal Git URL | If you have no internal remote, set `$ConfigPushPrimary` to `$false` |
 
 If `$ConfigGitHubRepoUrl` is still the placeholder, the script fails during preflight and nothing is committed.
@@ -68,7 +68,7 @@ $env:GITHUB_TOKEN = 'ghp_xxxxxxxx'
 
 The script checks the current PowerShell process first, then the current Windows user's environment variables. Within each scope it checks the names in `$ConfigTokenEnvNames`, which defaults to `GITHUB_TOKEN` then `GH_TOKEN`. An already-open terminal can use a token saved in the Windows user scope.
 
-Edit [GitHub.Release.psd1](../GitHub.Release.psd1) to set the repository description, topics, and default visibility. `-CreateRepository` creates a missing personal repository, public by default. `-UpdateRepository` syncs the description and the complete topics list. Add `-UpdateVisibility` to change an existing repository's visibility. Running with no operation switches previews the plan. Packaging and release upload require `-Publish`.
+Edit [Product.props](../Product.props) to set the repository description, topics, and default visibility. `-CreateRepository` creates a missing personal repository, public by default. `-UpdateRepository` syncs the description and the complete topics list. Add `-UpdateVisibility` to change an existing repository's visibility. Running with no operation switches previews the plan. Packaging and release upload require `-Publish`.
 
 ### 3.3 Optional settings
 
@@ -83,7 +83,7 @@ Edit [GitHub.Release.psd1](../GitHub.Release.psd1) to set the repository descrip
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `$ConfigGitHubRepoUrl` | `https://github.com/dreamcatgit/MultiWindowManager.git` | GitHub repository URL; required; accepts `https://` and `git@github.com:` |
+| `$ConfigGitHubRepoUrl` | empty | Optional GitHub URL override. Defaults to `RepositoryUrl` in `Product.props` |
 | `$ConfigGitHubRemoteName` | `github` | GitHub remote name; added when missing, realigned when the URL differs |
 | `$ConfigPushPrimary` | `$true` | Also push to the primary remote; `$false` pushes GitHub only |
 | `$ConfigPrimaryRemoteName` | `origin` | Primary remote name |
@@ -116,7 +116,7 @@ Edit [GitHub.Release.psd1](../GitHub.Release.psd1) to set the repository descrip
 | Variable | Default | Description |
 | --- | --- | --- |
 | `$ConfigTagPrefix` | `v` | Tag prefix; the final tag is `v<version>` |
-| `$ConfigReleaseNameTemplate` | `WinMux {0}` | Release title template; `{0}` is the version |
+| `$ConfigReleaseNameTemplate` | empty | Optional title template where `{0}` is the version. Defaults to the configured product name and version |
 | `$ConfigReleaseNotes` | Empty | Empty means auto-generated: download list, SHA256, last 20 commits |
 | `$ConfigDraft` | `$false` | Create the release as a draft |
 | `$ConfigPreRelease` | `auto` | `auto` detects a pre-release suffix; `true` / `false` forces it |

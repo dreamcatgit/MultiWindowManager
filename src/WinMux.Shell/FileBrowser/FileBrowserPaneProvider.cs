@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using WinMux.Core.Model;
 using WinMux.Panes;
@@ -238,6 +239,7 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
         return button;
     }
 
+    /// <summary>构建目录导航、地址栏和可调整宽度的文件列表。</summary>
     private void BuildView()
     {
         // The browser is shell UI, so it takes the shell's colours rather than its own. It used to
@@ -258,31 +260,27 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
             new ColumnDefinition(GridLength.Auto),
             new ColumnDefinition(GridLength.Star),
             new ColumnDefinition(GridLength.Auto),
-            new ColumnDefinition(GridLength.Auto),
         }};
         var up = ToolbarButton("↑");
         var refresh = ToolbarButton("↻");
-        var newFolder = ToolbarButton(Loc.T("New folder", "新建文件夹"));
-        var terminal = ToolbarButton(Loc.T("Terminal here", "打开终端"));
+        var browse = ToolbarButton(Loc.T("Browse…", "浏览"));
+        browse.IsVisible = _target is null;
         _path.Margin = new Thickness(6, 0);
         _path.CornerRadius = Chrome.Palette.ControlRadius;
         _path.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         ToolTip.SetTip(up, Loc.T("Parent directory", "上级目录"));
         ToolTip.SetTip(refresh, Loc.T("Refresh", "刷新"));
-        ToolTip.SetTip(newFolder, Loc.T("New folder (Ctrl+Shift+N)", "新建文件夹（Ctrl+Shift+N）"));
-        ToolTip.SetTip(terminal, Loc.T("Open terminal here (Ctrl+Enter)", "在此处打开终端（Ctrl+Enter）"));
+        ToolTip.SetTip(browse, Loc.T("Choose a directory", "选择目录"));
         Grid.SetColumn(up, 0);
         Grid.SetColumn(refresh, 1);
         Grid.SetColumn(_location, 2);
         Grid.SetColumn(_path, 3);
-        Grid.SetColumn(newFolder, 4);
-        Grid.SetColumn(terminal, 5);
+        Grid.SetColumn(browse, 4);
         toolbar.Children.Add(up);
         toolbar.Children.Add(refresh);
         toolbar.Children.Add(_location);
         toolbar.Children.Add(_path);
-        toolbar.Children.Add(newFolder);
-        toolbar.Children.Add(terminal);
+        toolbar.Children.Add(browse);
 
         _list.ContextMenu = BuildContextMenu();
 
@@ -315,8 +313,7 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
 
         up.Click += (_, _) => _ = RunNavigationAsync((model, token) => model.NavigateParent(token));
         refresh.Click += (_, _) => _ = RunNavigationAsync((model, token) => { model.Refresh(token); return true; });
-        newFolder.Click += (_, _) => _ = NewFolderAsync();
-        terminal.Click += (_, _) => RequestTerminalHandoff();
+        browse.Click += (_, _) => _ = BrowseDirectoryAsync(browse);
         _path.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter) return;
@@ -397,6 +394,39 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
                 }
             }
         };
+    }
+
+    /// <summary>从当前目录打开系统选择器，并导航到用户选中的文件夹。</summary>
+    private async Task BrowseDirectoryAsync(Button browse)
+    {
+        if (!browse.IsEnabled || _target is not null || _model is not { } model) return;
+        if (TopLevel.GetTopLevel(_root)?.StorageProvider is not { CanPickFolder: true } storage)
+        {
+            _status.Text = Loc.T("The folder picker is unavailable.", "系统文件夹选择器不可用。");
+            return;
+        }
+
+        browse.IsEnabled = false;
+        try
+        {
+            var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = Loc.T("Choose a directory", "选择目录"),
+                SuggestedStartLocation = await storage.TryGetFolderFromPathAsync(model.CurrentDirectory),
+                AllowMultiple = false,
+            });
+            if (Volatile.Read(ref _disposed) == 0 && folders.FirstOrDefault()?.TryGetLocalPath() is { } path)
+                await RunNavigationAsync((current, token) => current.NavigateTo(path, token));
+        }
+        catch (Exception ex)
+        {
+            if (Volatile.Read(ref _disposed) == 0)
+                _status.Text = Loc.T($"Could not open the folder picker: {ex.Message}", $"无法打开文件夹选择器：{ex.Message}");
+        }
+        finally
+        {
+            browse.IsEnabled = true;
+        }
     }
 
     /// <summary>为用户显示目录操作和脚本运行入口。</summary>

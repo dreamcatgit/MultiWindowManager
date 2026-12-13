@@ -16,6 +16,22 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 将根目录产品配置写入程序集，部署后无需附带构建配置文件。 -->
+    <AssemblyMetadata Include="Authors" Value="$(Authors)" />
+    <AssemblyMetadata Include="Maintainer" Value="$(WinMuxMaintainer)" />
+    <AssemblyMetadata Include="ReleaseDate" Value="$(WinMuxReleaseDate)" />
+    <AssemblyMetadata Include="AboutDescription" Value="$(WinMuxAboutDescription)" />
+    <AssemblyMetadata Include="AboutDescriptionZh" Value="$(WinMuxAboutDescriptionZh)" />
+    <AssemblyMetadata Include="SourceUrl" Value="$(WinMuxSourceUrl)" />
+    <AssemblyMetadata Include="DocumentationUrl" Value="$(WinMuxDocumentationUrl)" />
+    <AssemblyMetadata Include="IssuesUrl" Value="$(WinMuxIssuesUrl)" />
+    <AssemblyMetadata Include="ReleasesUrl" Value="$(WinMuxReleasesUrl)" />
+    <AssemblyMetadata Include="LicenseUrl" Value="$(WinMuxLicenseUrl)" />
+    <AssemblyMetadata Include="UpdateRepositoryUrl" Value="$(WinMuxUpdateRepositoryUrl)" />
+    <AssemblyMetadata Include="UpdatesEnabled" Value="$(WinMuxUpdatesEnabled)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />

@@ -38,6 +38,9 @@ public static class ClaudeCodeNotifications
     /// <param name="Problem">Why the file cannot be changed safely, or null when it can.</param>
     public sealed record State(string Path, bool Exists, string? Current, string? Problem)
     {
+        /// <summary>供不同语言的界面显示原始诊断信息。</summary>
+        public string? ProblemDetail { get; init; }
+
         /// <summary>Already sending notifications WinMux can show.</summary>
         public bool IsSetUp => Problem is null && Current is Channel or "iterm2_with_bell" or "kitty" or "ghostty";
     }
@@ -73,7 +76,7 @@ public static class ClaudeCodeNotifications
         {
             return new State(path, Exists: true, Current: null,
                 Problem: $"{path} could not be read as plain JSON ({ex.Message}). To set it by hand, add " +
-                         $"\"{Key}\": \"{Channel}\" to it.");
+                         $"\"{Key}\": \"{Channel}\" to it.") { ProblemDetail = ex.Message };
         }
     }
 

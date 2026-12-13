@@ -23,10 +23,10 @@ public sealed class StartupArgumentsTests
     public void UnavailableDirectoryAndFileAreRejectedWithoutCreatingThem()
     {
         var missing = Path.Combine(Path.GetTempPath(), "winmux-missing-" + Guid.NewGuid().ToString("N"));
-        Assert.Contains("unavailable", Assert.Throws<ArgumentException>(() =>
+        Assert.Contains(Localization.Loc.T("unavailable", "不可用"), Assert.Throws<ArgumentException>(() =>
             Program.ShellArguments.Parse(["--open-directory", missing])).Message);
         Assert.False(Directory.Exists(missing));
-        Assert.Contains("unavailable", Assert.Throws<ArgumentException>(() =>
+        Assert.Contains(Localization.Loc.T("unavailable", "不可用"), Assert.Throws<ArgumentException>(() =>
             Program.ShellArguments.Parse(["--open-directory", typeof(Program).Assembly.Location])).Message);
     }
 
@@ -48,8 +48,8 @@ public sealed class StartupArgumentsTests
             new[] { "named.toml", "--open-directory", folder },
             new[] { "--open-directory", folder, "named.toml" },
         })
-            Assert.Contains("explicit session", Assert.Throws<ArgumentException>(() => Program.ShellArguments.Parse(argv)).Message);
-        Assert.Contains("only once", Assert.Throws<ArgumentException>(() =>
+            Assert.Contains(Localization.Loc.T("explicit session", "会话文件"), Assert.Throws<ArgumentException>(() => Program.ShellArguments.Parse(argv)).Message);
+        Assert.Contains(Localization.Loc.T("only once", "只能指定一次"), Assert.Throws<ArgumentException>(() =>
             Program.ShellArguments.Parse(["--open-directory", folder, "--open-directory", folder])).Message);
     }
 
@@ -65,7 +65,7 @@ public sealed class StartupArgumentsTests
         Assert.Equal(argv.Contains("named.toml") ? "named.toml" : null, arguments.SessionPath);
         Assert.Equal(argv.Contains("custom.json") ? "custom.json" : null, arguments.KeymapPath);
         Assert.Equal(argv.Contains("--no-prefix"), arguments.NoPrefix);
-        Assert.Contains("cannot be applied", Assert.Throws<ArgumentException>(() => arguments.SecondaryRequest(Path.GetTempPath())).Message);
+        Assert.Contains(Localization.Loc.T("cannot be applied", "无法应用"), Assert.Throws<ArgumentException>(() => arguments.SecondaryRequest(Path.GetTempPath())).Message);
     }
 
     [Fact]

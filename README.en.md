@@ -4,16 +4,30 @@
 
 Find the downloads under Assets on the [GitHub Release v0.0.0-alpha.0.4 page](https://github.com/dreamcatgit/MultiWindowManager/releases/tag/v0.0.0-alpha.0.4).
 
-A multi-pane terminal manager for Windows, forked from the WinMux 0.8.3 base (.NET 10 + Avalonia 12).
-On top of the original pane, tab, and session-restore features, this repository adds **Simplified Chinese localization** and **script tabs** (drag a `.ps1` / `.psm1` into the window to create a runnable, manageable tab).
+A multi-pane terminal manager for Windows. [dreamcatgit](https://github.com/dreamcatgit) maintains this fork of [rennerdo30's WinMux 0.8.3](https://github.com/rennerdo30/winmux), building on its terminal, pane, tab, and session restore features.
 
-## Features
+The build version comes from `WinMuxProductVersion` in [Product.props](Product.props). See the [changelog](docs/更新日志/README.md) for the published version and changes in the current source tree.
 
-- Panes, tabs, and stack layouts with session save/restore
-- Script tabs: drag-and-drop to create tabs, a script library window, a run-argument dialog, run / stop / restart, and run-state badges
-- Restored script tabs **do not run automatically**; they wait in a pending state until you press Run
-- Simplified Chinese is the default UI language; English can be selected in settings
-- The built-in update check is disabled (see "Update channel" below)
+## Screenshots
+
+**Main window**
+
+![WinMux main window with terminal and file browser panes](images/主界面.png)
+
+**New window**
+
+![WinMux new window interface](images/新建窗口.png)
+
+## What this fork adds
+
+- **PowerShell script tabs.** Drop local `.ps1` or `.psm1` files to open terminal tabs, or launch them from the file browser or script library. WinMux executes scripts and imports modules. It prefers PowerShell 7 and can fall back to Windows PowerShell.
+- **Script library and run controls.** Save paths, groups, arguments, and working directories. Run, stop, or restart a script and see its status and exit code. Commands such as `wmux script list` and `wmux script run <id>` provide CLI access.
+- **Session restore and concurrent output.** Restored script tabs wait for the user to start them. Each running script has its own terminal. Output is parsed in the background, and hidden tabs keep receiving output while repainting is paused.
+- **Separate script and file panes.** Launch a script from the directory view to open it in a terminal on the left while keeping the file browser visible. The current source also adds a system folder picker to the address bar and keeps file creation and terminal actions in the context menu.
+- **Bilingual interface and theme support.** Simplified Chinese is the default. English is available in Settings. Toolbars, the status bar, close confirmations, and setup dialogs follow the selected language. Text and surfaces use the active light or dark palette.
+- **Development and packaging.** `run_dev.ps1` supports hot reload. The self-contained portable build carries its runtime, and rebuilding the same version preserves the `data` directory. Product settings support build profiles, and repository metadata can be updated separately from release uploads.
+
+See the [fork design plan](docs/设计方案/winmux底座改造与脚本Tab能力补全方案.md) for architecture and what was planned for each phase.
 
 ## Requirements
 
@@ -34,7 +48,9 @@ If the host only has an older SDK, the scripts resolve .NET 10 in this order (se
 
 ## Product configuration
 
-Edit root [Product.props](Product.props) to set the display name (`WinMuxDisplayName`), version (`WinMuxProductVersion`), executable and setup icon (`WinMuxIconPath`), and in-app logo (`WinMuxLogoPath`). Leave the version empty to use MinVer and Git tags. Use `$(MSBuildThisFileDirectory)assets/filename` for repository-relative artwork. Executable names, the installer ID, and session storage paths use stable WinMux identifiers.
+Edit root [Product.props](Product.props) to set the display name, version, artwork, authors, publisher, copyright year and holders, About descriptions, repository links, and update source. Leave `WinMuxProductVersion` empty to use MinVer and Git tags. Use `$(MSBuildThisFileDirectory)assets/filename` for artwork paths. Executable names, the installer ID, and session storage paths use stable WinMux identifiers.
+
+For an environment-specific build, create `Product.dev.props` with the properties to override inside a `<Project><PropertyGroup>…</PropertyGroup></Project>` block. Set `$env:WinMuxProductProfile = 'dev'` before building or packaging. The same product config sets the optional release date and the GitHub description, topics, and visibility. User preferences such as theme, font, and language live in `settings.toml`.
 
 ## Repository layout
 
@@ -156,7 +172,7 @@ It chains "commit → read version → package → dual-remote push → tag → 
 
 **Three steps for first-time use** (all variables live in the config block at the top of the script):
 
-1. Change `$ConfigGitHubRepoUrl` to your own repository (HTTPS and SSH are both supported);
+1. Set `RepositoryUrl` in `Product.props`, or pass `-GitHubRepoUrl` for a one-off override.
 2. Set the token environment variable; the script only reads it and never writes it to disk:
 
    ```powershell
@@ -167,7 +183,7 @@ It chains "commit → read version → package → dual-remote push → tag → 
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `$ConfigGitHubRepoUrl` | `https://github.com/dreamcatgit/MultiWindowManager.git` | Your GitHub repository; must be changed |
+| `$ConfigGitHubRepoUrl` | empty | Optional GitHub URL override. Defaults to `RepositoryUrl` in `Product.props` |
 | `$ConfigGitHubRemoteName` | `github` | GitHub remote name; added when missing and realigned when the URL differs |
 | `$ConfigPushPrimary` | `$true` | Also push to the internal primary remote; `$false` pushes GitHub only |
 | `$ConfigPrimaryRemoteName` | `origin` | Primary remote name |
@@ -255,13 +271,7 @@ Packaging reuses `publish.ps1`; the portable script only adds the portable-speci
 
 ### Update channel
 
-This build **disables the built-in update check**: `Enabled = false` in `src/WinMux.Shell/Update/UpdateService.cs`, so the startup check, the Help > Check for updates item, the About update section, and the update group in Settings no longer touch the network.
-
-The release constants still point at the upstream project `rennerdo30/winmux`; an enabled check would treat upstream releases as updates and overwrite this fork. To use your own channel:
-
-1. Publish a release in your own repository (asset names and checksums must follow the existing `GitHubReleases` / `UpdateInstaller` conventions);
-2. Change `Links.Owner` and `Links.Repository` in `UpdateService.cs`;
-3. Set `Enabled` back to `true`.
+Built-in updates are disabled by default. To enable them, publish a release with the expected asset names and checksums, set `WinMuxUpdatesEnabled` to `true` in [Product.props](Product.props), and rebuild. The update feed uses `RepositoryUrl` by default and accepts a separate `WinMuxUpdateRepositoryUrl`.
 
 ## Data directory and configuration
 
@@ -334,4 +344,4 @@ Add `-Offline`: ignore unreachable feeds, disable the vulnerability audit, and d
 
 ## License
 
-This project is derived from the MIT-licensed WinMux base. Packages include `THIRD-PARTY-NOTICES.txt`; third-party licenses and notices are collected by `scripts/third-party-notices.ps1`.
+Upstream WinMux was developed by [rennerdo30](https://github.com/rennerdo30) and its contributors. [dreamcatgit](https://github.com/dreamcatgit) maintains and publishes this fork. The original [MIT license and rennerdo30 copyright notice](src/LICENSE) are retained in the source and release packages. Third-party licenses and notices are included in `THIRD-PARTY-NOTICES.txt`.

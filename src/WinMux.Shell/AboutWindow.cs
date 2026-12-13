@@ -144,7 +144,7 @@ internal sealed class AboutWindow : Window
     /// <summary>The copyright line the assembly was built with, © rather than (c).</summary>
     internal static string Copyright =>
         (typeof(AboutWindow).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright
-         ?? "Copyright (c) 2026 rennerdo30 and WinMux contributors")
+         ?? string.Empty)
         .Replace("(c)", "©", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Mark, name, version.</summary>
@@ -235,17 +235,44 @@ internal sealed class AboutWindow : Window
             {
                 LinkButton(Loc.T("Documentation", "文档"), () => Links.Open(Links.Documentation)),
                 LinkButton(Loc.T("Release notes", "发行说明"), () => Links.Open(Links.Releases)),
-                LinkButton(Loc.T("Source code", "源代码"), () => Links.Open(Links.Repo)),
+                LinkButton(Loc.T("Source code", "源代码"), () => Links.Open(Links.Source)),
                 LinkButton(Loc.T("Report an issue", "报告问题"), () => Links.Open(Links.Issues)),
             },
         };
 
+        var date = ProductIdentity.GetMetadata("ReleaseDate");
+        var maintainer = ProductIdentity.GetMetadata("Maintainer");
         return new StackPanel
         {
             Spacing = 4,
             Children =
             {
-                new SelectableTextBlock { Text = Copyright, Foreground = Palette.MutedTextBrush },
+                new SelectableTextBlock { Text = Copyright, Foreground = Palette.MutedTextBrush, TextWrapping = TextWrapping.Wrap },
+                new TextBlock
+                {
+                    Text = Loc.T("Upstream authors: ", "上游作者：") + ProductIdentity.GetMetadata("Authors"),
+                    Foreground = Palette.MutedTextBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                new TextBlock
+                {
+                    IsVisible = !string.IsNullOrWhiteSpace(maintainer),
+                    Text = Loc.T("Fork maintainer: ", "二次开发与维护：") + maintainer,
+                    Foreground = Palette.MutedTextBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                },
+                new TextBlock
+                {
+                    IsVisible = !string.IsNullOrWhiteSpace(date),
+                    Text = Loc.T($"Release date: {date}", $"发布日期：{date}"),
+                    Foreground = Palette.MutedTextBrush,
+                },
+                new TextBlock
+                {
+                    Text = Loc.T(ProductIdentity.GetMetadata("AboutDescription"), ProductIdentity.GetMetadata("AboutDescriptionZh")),
+                    Foreground = Palette.MutedTextBrush,
+                    TextWrapping = TextWrapping.Wrap,
+                },
                 new TextBlock
                 {
                     Text = Loc.T("WinMux is free software under the MIT licence, and ships with open-source " +

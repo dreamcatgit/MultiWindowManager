@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using WinMux.Platform;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.FileBrowser.Remote;
 
@@ -54,8 +55,9 @@ internal sealed class RemoteConnector(ICredentialStore credentials)
             target.User,
             canRemember: _credentials.IsAvailable,
             warning: target.IsClearText
-                ? "FTP sends your password and your files in clear text unless the server offers " +
-                  "FTPS. WinMux will use FTPS if it can."
+                ? Loc.T("FTP sends your password and your files in clear text unless the server offers " +
+                    "FTPS. WinMux will use FTPS if it can.",
+                    "服务器支持时，WinMux 会使用 FTPS。否则 FTP 会以明文传输密码和文件。")
                 : null);
 
         await prompt.ShowDialog(owner);

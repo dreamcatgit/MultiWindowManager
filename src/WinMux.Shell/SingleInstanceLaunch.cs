@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using WinMux.Core;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell;
 
@@ -78,8 +79,10 @@ internal sealed class SingleInstanceLaunch : IDisposable
         if (request.ValidationError() is { } error) return Task.FromResult(new LaunchReply(false, error));
         lock (_gate)
         {
-            if (!IsPrimary || _disposed) return Task.FromResult(new LaunchReply(false, "WinMux closed before the folder could be opened. Start WinMux again."));
-            if (_pending.Count >= 64) return Task.FromResult(new LaunchReply(false, "WinMux has too many pending launches. Wait for startup to finish and try again."));
+            if (!IsPrimary || _disposed) return Task.FromResult(new LaunchReply(false, Loc.T(
+                "WinMux closed before the folder could be opened. Start WinMux again.", "文件夹尚未打开，WinMux 已关闭。请重新启动 WinMux。")));
+            if (_pending.Count >= 64) return Task.FromResult(new LaunchReply(false, Loc.T(
+                "WinMux has too many pending launches. Wait for startup to finish and try again.", "待处理的启动请求过多。请等待 WinMux 启动完成后重试。")));
             var pending = new Pending(request, new TaskCompletionSource<LaunchReply>(TaskCreationOptions.RunContinuationsAsynchronously));
             _pending.Add(pending);
             _queue.Enqueue(pending);
@@ -112,11 +115,11 @@ internal sealed class SingleInstanceLaunch : IDisposable
             try
             {
                 await handler(pending.Request).ConfigureAwait(false);
-                reply = new LaunchReply(true, "Opened the folder in the existing WinMux.");
+                reply = new LaunchReply(true, Loc.T("Opened the folder in the existing WinMux.", "已在现有 WinMux 窗口中打开文件夹。"));
             }
             catch (Exception ex)
             {
-                reply = new LaunchReply(false, "WinMux could not open the folder: " + ex.Message);
+                reply = new LaunchReply(false, Loc.T("WinMux could not open the folder: ", "WinMux 无法打开文件夹：") + ex.Message);
                 CrashLog.Write(reply.Message, ex);
                 LaunchFailed?.Invoke(reply.Message);
             }
@@ -139,8 +142,9 @@ internal sealed class SingleInstanceLaunch : IDisposable
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or JsonException)
         {
-            return new LaunchReply(false, "The existing WinMux did not complete this launch. It may still be starting or closing. " +
-                "No duplicate instance was started; check WinMux before trying again. " + ex.Message);
+            return new LaunchReply(false, Loc.T("The existing WinMux did not complete this launch. It may still be starting or closing. " +
+                "No duplicate instance was started; check WinMux before trying again. ",
+                "此次请求仍使用原有 WinMux 实例，该实例可能正在启动或关闭。请检查该窗口后再试。详细信息：") + ex.Message);
         }
     }
 
@@ -164,7 +168,7 @@ internal sealed class SingleInstanceLaunch : IDisposable
             if (!_stop.IsCancellationRequested)
             {
                 CrashLog.Write("WinMux launch listener stopped", ex);
-                LaunchFailed?.Invoke("WinMux cannot receive folder launches: " + ex.Message);
+                LaunchFailed?.Invoke(Loc.T("WinMux cannot receive folder launches: ", "WinMux 无法接收打开文件夹的请求：") + ex.Message);
             }
         }
         finally { if (listening is not null) await listening.DisposeAsync().ConfigureAwait(false); }
@@ -198,7 +202,9 @@ internal sealed class SingleInstanceLaunch : IDisposable
             if (_disposed) return;
             _disposed = true;
             foreach (var pending in _pending)
-                pending.Reply.TrySetResult(new LaunchReply(false, "WinMux stopped during startup before the folder was opened. Start WinMux again."));
+                pending.Reply.TrySetResult(new LaunchReply(false, Loc.T(
+                    "WinMux stopped during startup before the folder was opened. Start WinMux again.",
+                    "WinMux 在启动期间停止，文件夹尚未打开。请重新启动 WinMux。")));
             _pending.Clear();
             _queue.Clear();
         }

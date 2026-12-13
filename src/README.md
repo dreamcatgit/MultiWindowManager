@@ -10,10 +10,10 @@
 
 <p align="center">
   <a href="https://winmux.renner.dev"><b>winmux.renner.dev</b></a> ·
-  <a href="https://github.com/rennerdo30/winmux/releases/latest">Download</a> ·
+  <a href="https://github.com/dreamcatgit/MultiWindowManager/releases/latest">Download</a> ·
   <a href="https://winmux.renner.dev/docs/">Documentation</a> ·
   <a href="https://winmux.renner.dev/docs/architecture/">Architecture decisions</a> ·
-  <a href="https://github.com/rennerdo30/winmux/issues">Issues</a> ·
+  <a href="https://github.com/dreamcatgit/MultiWindowManager/issues">Issues</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
 
@@ -111,7 +111,7 @@ waits for an explicit **Launch new**, so a surviving app is never silently dupli
 
 ## Get started
 
-Download the newest release from the [releases page](https://github.com/rennerdo30/winmux/releases/latest):
+Download the newest release from the [releases page](https://github.com/dreamcatgit/MultiWindowManager/releases/latest):
 
 - **`WinMux-<version>-win-x64-setup.exe`** installs for your account only, into
   `%LOCALAPPDATA%\Programs\WinMux`, with no administrator rights.
@@ -181,7 +181,7 @@ and it is not a performance claim ([ADR 0026](docs/adr/0026-optional-gpu-renderi
 Requirements: the .NET 10 SDK. For the installer, Inno Setup 7.
 
 ```powershell
-git clone https://github.com/rennerdo30/winmux
+git clone https://github.com/dreamcatgit/MultiWindowManager
 cd winmux
 .\run.cmd                                                   # build and launch
 .\scripts\run.ps1 -Session .\examples\tabs-and-splits.toml  # nested tab groups

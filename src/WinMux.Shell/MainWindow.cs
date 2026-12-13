@@ -822,14 +822,16 @@ internal sealed partial class MainWindow : Window
 
     private async Task RenameGroupAsync(LayoutNode node)
     {
-        var derived = node.Leaves().FirstOrDefault()?.Pane.Title ?? "group";
+        var derived = node.Leaves().FirstOrDefault()?.Pane.Title ?? Localization.Loc.T("group", "分组");
 
         var prompt = new PromptWindow(
-            node is StackNode ? "Rename tab group" : "Rename split",
-            "What should this group be called? Without a name it is described by what is inside " +
-            "it, and the name is saved with the session.",
+            node is StackNode ? Localization.Loc.T("Rename tab group", "重命名标签组") :
+                Localization.Loc.T("Rename split", "重命名分栏"),
+            Localization.Loc.T("What should this group be called? Without a name it is described by what is inside " +
+                "it, and the name is saved with the session.",
+                "请输入分组名称。留空时会根据组内内容显示名称。名称会随会话保存。"),
             node.Title,
-            clearLabel: node.Title.Length > 0 ? "Describe it by its contents" : null);
+            clearLabel: node.Title.Length > 0 ? Localization.Loc.T("Describe it by its contents", "根据内容命名") : null);
 
         await prompt.ShowDialog(this);
 
@@ -871,11 +873,12 @@ internal sealed partial class MainWindow : Window
         }
 
         var prompt = new PromptWindow(
-            "Rename pane",
-            "What should this pane be called? The name stays put even when the program inside " +
-            "changes its own title, and it is saved with the session.",
+            Localization.Loc.T("Rename pane", "重命名窗格"),
+            Localization.Loc.T("What should this pane be called? The name stays put even when the program inside " +
+                "changes its own title, and it is saved with the session.",
+                "请输入窗格名称。自定义名称会随会话保存，并在窗格内的程序改变标题时保留。"),
             pane.Title,
-            clearLabel: pane.Restore.TitleIsCustom ? "Use automatic name" : null);
+            clearLabel: pane.Restore.TitleIsCustom ? Localization.Loc.T("Use automatic name", "使用自动名称") : null);
 
         await prompt.ShowDialog(this);
 
@@ -2632,7 +2635,8 @@ internal sealed partial class MainWindow : Window
         _paneCloseInProgress = true;
         try
         {
-            if (!await ConfirmTerminalCloseAsync([id], "Close this tab?", "Close tab")) return;
+            if (!await ConfirmTerminalCloseAsync([id], Localization.Loc.T("Close this tab?", "关闭此标签？"),
+                    Localization.Loc.T("Close tab", "关闭标签"))) return;
             // The process check yields to input; the pane may have been pinned in that time.
             if (PaneOf(id) is { IsPinned: true })
             {
@@ -2669,9 +2673,11 @@ internal sealed partial class MainWindow : Window
     {
         var fullPath = Path.GetFullPath(directory);
         if (!Directory.Exists(fullPath))
-            throw new DirectoryNotFoundException("Cannot open CMD because the launch folder is unavailable: " + fullPath);
+            throw new DirectoryNotFoundException(Localization.Loc.T("Cannot open CMD because the launch folder is unavailable: ",
+                "无法打开 CMD，启动目录不可用：") + fullPath);
         await _startupReady.Task.WaitAsync(_shutdown.Token);
-        if (_shutdownStarted) throw new InvalidOperationException("WinMux is closing; the terminal was not opened.");
+        if (_shutdownStarted) throw new InvalidOperationException(Localization.Loc.T(
+            "WinMux is closing; the terminal was not opened.", "WinMux 正在关闭，终端未打开。"));
         await AddTabAsync(NewTerminalPane(TerminalProfiles.Cmd, fullPath),
             Localization.Loc.T("opened CMD at " + fullPath, "已在以下位置打开 CMD：" + fullPath));
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -2679,6 +2685,7 @@ internal sealed partial class MainWindow : Window
         FocusActivePaneAfterLayout();
     }
 
+    /// <summary>检查需保护的终端，并用当前界面语言提示关闭后果。</summary>
     private async Task<bool> ConfirmTerminalCloseAsync(
         IEnumerable<PaneId> panes, string title, string acceptLabel)
     {
@@ -2697,9 +2704,10 @@ internal sealed partial class MainWindow : Window
         var protectedPanes = terminals.Where(item => results[item.ProcessId].RequiresConfirmation).ToArray();
         if (protectedPanes.Length == 0) return true;
         var details = string.Join(Environment.NewLine, protectedPanes.Select(item =>
-            $"• {PaneOf(item.Id)?.Title ?? "Terminal"}: {results[item.ProcessId].Description}"));
+            $"• {PaneOf(item.Id)?.Title ?? Localization.Loc.T("Terminal", "终端")}: {results[item.ProcessId].Description}"));
         var confirmed = await NoticeWindow.ConfirmAsync(this, title,
-            "Closing will end these terminal sessions and may interrupt their work." +
+            Localization.Loc.T("Closing will end these terminal sessions and may interrupt their work.",
+                "关闭后，这些终端会话将结束，正在运行的任务可能会中断。") +
             Environment.NewLine + Environment.NewLine + details, acceptLabel);
         if (!confirmed)
         {
@@ -2728,9 +2736,11 @@ internal sealed partial class MainWindow : Window
         if (results.Count == 0)
         {
             await new NoticeWindow(
-                "Saved connections",
-                "No saved connections were found. WinMux looks for PuTTY, WinSCP, FileZilla, " +
-                "MobaXterm and mRemoteNG where each of them normally keeps its sessions.").ShowDialog(this);
+                Localization.Loc.T("Saved connections", "已保存的连接"),
+                Localization.Loc.T("No saved connections were found. WinMux looks for PuTTY, WinSCP, FileZilla, " +
+                    "MobaXterm and mRemoteNG where each of them normally keeps its sessions.",
+                    "未找到已保存的连接。WinMux 会在 PuTTY、WinSCP、FileZilla、MobaXterm 和 mRemoteNG 的常用会话目录中查找。"))
+                .ShowDialog(this);
             return;
         }
 
@@ -2873,16 +2883,18 @@ internal sealed partial class MainWindow : Window
 
         var extra = snapshot.Windows.Count > 1
             ? Environment.NewLine + Environment.NewLine +
-              $"That session has {snapshot.Windows.Count} windows. Only the first is opened here; " +
-              "the rest stay in the file until you save."
+              Localization.Loc.T($"That session has {snapshot.Windows.Count} windows. Only the first is opened here; " +
+                  "the rest stay in the file until you save.",
+                  $"此会话有 {snapshot.Windows.Count} 个窗口。此处只打开第一个窗口，其余窗口会保留在文件中，直到你再次保存。")
             : string.Empty;
 
         var confirmed = !Settings.ShellSettings.Current.ConfirmBeforeClosingPanes || await NoticeWindow.ConfirmAsync(
             this,
-            "Open this session?",
-            $"The {_tree.Panes.Count()} pane(s) in this window will be closed first. Terminals end; " +
-            "foreign applications are detached and keep running." + extra,
-            "Open session");
+            Localization.Loc.T("Open this session?", "打开此会话？"),
+            Localization.Loc.T($"The {_tree.Panes.Count()} pane(s) in this window will be closed first. Terminals end; " +
+                "foreign applications are detached and keep running.",
+                $"此窗口中的 {_tree.Panes.Count()} 个窗格将先关闭。终端会话将结束，外部应用将分离并继续运行。") + extra,
+            Localization.Loc.T("Open session", "打开会话"));
         if (!confirmed)
         {
             _message = Localization.Loc.T("open cancelled", "已取消打开");

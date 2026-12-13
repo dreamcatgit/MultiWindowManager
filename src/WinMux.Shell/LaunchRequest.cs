@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell;
 
@@ -8,11 +9,12 @@ internal sealed record LaunchRequest(string Directory)
     public int Version { get; init; } = 1;
     public Guid RequestId { get; init; } = Guid.NewGuid();
 
-    public string? ValidationError() => Version != 1 ? "This WinMux launch protocol version is unsupported."
-        : RequestId == Guid.Empty ? "The launch request has no request identifier."
+    /// <summary>验证启动请求并返回适合显示给用户的错误。</summary>
+    public string? ValidationError() => Version != 1 ? Loc.T("This WinMux launch protocol version is unsupported.", "当前 WinMux 不支持此启动协议版本。")
+        : RequestId == Guid.Empty ? Loc.T("The launch request has no request identifier.", "启动请求缺少标识。")
         : string.IsNullOrWhiteSpace(Directory) || !Path.IsPathFullyQualified(Directory)
-            ? "The launch directory must be an absolute folder path."
-        : !System.IO.Directory.Exists(Directory) ? $"The launch folder is unavailable: {Directory}"
+            ? Loc.T("The launch directory must be an absolute folder path.", "启动目录必须是绝对路径。")
+        : !System.IO.Directory.Exists(Directory) ? Loc.T($"The launch folder is unavailable: {Directory}", $"启动目录不可用：{Directory}")
         : null;
 }
 

@@ -112,7 +112,7 @@ public sealed class ProfileInstallerTests : IDisposable
         var status = Status(CreateInstaller(paths).Install(), CwdProfileShell.WslBash);
 
         Assert.Equal(ProfileInstallState.ManualActionRequired, status.State);
-        Assert.Contains("add this line to ~/.bashrc: source '/mnt/", status.Message);
+        Assert.Contains(Localization.Loc.T("add this line to ~/.bashrc: source '/mnt/", "~/.bashrc 中添加：source '/mnt/"), status.Message);
         Assert.Equal("# mine\n", File.ReadAllText(pretendBashrc).Replace("\r\n", "\n", StringComparison.Ordinal));
         Assert.True(Directory.GetFiles(paths.IntegrationDirectory, "*.sh").Length == 1);
     }
@@ -143,7 +143,7 @@ public sealed class ProfileInstallerTests : IDisposable
         var status = Status(CreateInstaller(paths).Install(), CwdProfileShell.CommandPrompt);
 
         Assert.Equal(ProfileInstallState.Failed, status.State);
-        Assert.Contains("could not install cwd reporting for cmd", status.Message);
+        Assert.Contains(Localization.Loc.T("could not install cwd reporting for cmd", "无法为 cmd 安装 WinMux 工作目录报告"), status.Message);
         Assert.Contains("access was denied", status.Message);
     }
 

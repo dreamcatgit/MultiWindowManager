@@ -39,6 +39,16 @@ public sealed class TerminalCloseProtectionTests
         Assert.Contains(program, result.Description);
     }
 
+    /// <summary>验证关闭确认中的 WSL 说明使用当前界面语言。</summary>
+    [Fact]
+    public void Wsl_explanation_uses_the_interface_language()
+    {
+        var result = TerminalCloseProtection.Assess(10, [new(10, 1, "wsl.exe")]);
+
+        Assert.Equal(Localization.Loc.T("wsl.exe session (Linux programs cannot be checked from Windows)",
+            "wsl.exe 会话（Windows 无法检查其中运行的 Linux 程序）"), result.Description);
+    }
+
     [Fact]
     public void GuiChildIsProtectedConservatively()
     {
@@ -82,7 +92,7 @@ public sealed class TerminalCloseProtectionTests
         var inspector = new Inspector { Error = "access denied", Throws = throws };
         var result = TerminalCloseProtection.Inspect([10], inspector);
         Assert.True(result[10].RequiresConfirmation);
-        Assert.Contains("could not check", result[10].Description);
+        Assert.Contains(Localization.Loc.T("could not check", "无法检查正在运行的程序"), result[10].Description);
         Assert.Contains("access denied", result[10].Description);
     }
 

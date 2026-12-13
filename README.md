@@ -4,16 +4,30 @@
 
 请从该版本页面进入查看附件：[GitHub Release v0.0.0-alpha.0.4](https://github.com/dreamcatgit/MultiWindowManager/releases/tag/v0.0.0-alpha.0.4)
 
-Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + Avalonia 12）二次开发。
-在保留原有窗格、标签、会话恢复能力的基础上，本仓库增加了**简体中文本地化**与**脚本 Tab**（把 `.ps1` / `.psm1` 拖进窗口即可创建可管理、可运行的标签页）。
+Windows 上的多窗格终端管理器。由 [dreamcatgit](https://github.com/dreamcatgit) 基于 [rennerdo30 的 WinMux 0.8.3](https://github.com/rennerdo30/winmux) 二次开发，沿用原有的终端、窗格、标签和会话恢复能力。
 
-## 功能概览
+当前构建版本由 [Product.props](Product.props) 中的 `WinMuxProductVersion` 管理。查看[更新日志](docs/更新日志/README.md)可区分已发布版本和当前源码中的改进。
 
-- 窗格 / 标签 / 堆栈布局，会话保存与恢复
-- 脚本 Tab：拖拽脚本建 Tab、脚本库窗口、运行参数对话框、运行 / 停止 / 重启、运行状态徽标
-- 脚本恢复后**不会自动重跑**，显示待运行状态，点 Run 才执行
-- 简体中文为默认界面语言，可在设置中切换英文
-- 内置更新检查已关闭（见下文「更新渠道」）
+## 界面展示
+
+**主界面**
+
+![WinMux 主界面，包含终端和文件浏览器](images/主界面.png)
+
+**新建窗口**
+
+![WinMux 新建窗口界面](images/新建窗口.png)
+
+## 二次开发重点
+
+- **PowerShell 脚本标签**。拖入本地 `.ps1` 或 `.psm1` 创建终端标签，也可从目录或脚本库启动。`.ps1` 直接执行，`.psm1` 导入为模块。优先使用 PowerShell 7，缺失时可回退到 Windows PowerShell。
+- **脚本库与运行控制**。保存脚本路径、分组、参数和工作目录，支持运行、停止和重启。标签显示运行状态及退出码，也可用 `wmux script list`、`wmux script run <id>` 等命令操作。
+- **会话恢复与并发终端**。恢复出的脚本显示为待运行，由用户主动启动，避免恢复会话时重复执行任务。多个脚本各自使用独立终端，输出在后台分块解析。隐藏标签持续接收内容，切回时刷新。
+- **文件目录与脚本分区**。从文件浏览器双击脚本、按 Enter 或用右键菜单运行，脚本在目录左侧终端区打开。当前源码的地址栏提供系统目录选择器，文件夹新建和打开终端由右键菜单提供。
+- **中英文界面与主题**。默认简体中文，支持切换英文。工具栏、状态栏、关闭确认和工作目录集成等界面接入同一套本地化机制，深浅主题各自使用对应的文字与背景配色。
+- **开发、打包与发布**。`run_dev.ps1` 支持热重载。便携包自带运行时，同版本重打包会替换产物并保留 `data`。产品标识和发行配置可统一覆盖，仓库资料更新与正式打包发布可分别执行。
+
+实现背景和阶段规划见[二次开发设计方案](docs/设计方案/winmux底座改造与脚本Tab能力补全方案.md)。
 
 ## 环境要求
 
@@ -42,6 +56,26 @@ Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + 
 | `WinMuxProductVersion` | 固定版本，例如 `1.2.3` 或 `1.2.3-beta.1`。留空则由 MinVer 根据 Git 标签计算 |
 | `WinMuxIconPath` | 可执行文件和安装程序的 ICO 图标 |
 | `WinMuxLogoPath` | 标题栏和关于页显示的 PNG 图标 |
+| `Authors`、`WinMuxMaintainer`、`Company`、`WinMuxPublisher` | 上游作者、二次开发维护者、组织和安装包发布者。发布者默认使用维护者 |
+| `WinMuxCopyrightYear`、`WinMuxCopyrightHolders`、`WinMuxReleaseDate` | 版权年份、权利人和可选的发布日期，保留上游及第三方许可证声明 |
+| `WinMuxAboutDescription`、`WinMuxAboutDescriptionZh` | 关于页的英文、中文简介 |
+| `RepositoryUrl`、`WinMuxSourceBranch` | 仓库地址和许可证所在的源码分支。仓库地址也是发布脚本默认目标 |
+| `WinMuxSourceUrl`、`WinMuxDocumentationUrl`、`WinMuxIssuesUrl`、`WinMuxReleasesUrl`、`WinMuxLicenseUrl` | 各入口可单独指定 HTTPS 地址，留空从仓库地址推导 |
+| `WinMuxUpdatesEnabled`、`WinMuxUpdateRepositoryUrl` | 内置更新开关及 GitHub 更新仓库，默认关闭更新 |
+| `WinMuxGitHubDescription`、`WinMuxGitHubTopics`、`WinMuxGitHubVisibility` | GitHub 仓库描述、主题和可见性。主题用分号分隔 |
+
+需要类似 `.env.xxx` 的分档配置时，在根目录创建 `Product.dev.props`，只写要覆盖的属性：
+
+```xml
+<Project>
+  <PropertyGroup>
+    <WinMuxDisplayName>WinMux Dev</WinMuxDisplayName>
+    <WinMuxUpdatesEnabled>false</WinMuxUpdatesEnabled>
+  </PropertyGroup>
+</Project>
+```
+
+在当前 PowerShell 运行 `$env:WinMuxProductProfile = 'dev'` 后再构建或打包。环境变量留空时使用默认配置。用户的主题、字体、语言等由数据目录的 `settings.toml` 保存。
 
 仓库内资源路径可写成 `$(MSBuildThisFileDirectory)assets/文件名`。修改配置后重新构建或打包。程序文件名、安装 ID 和会话数据路径使用稳定的 WinMux 标识。
 
@@ -165,7 +199,7 @@ src/
 
 **首次使用只需三步**（变量都在脚本首部的配置区）：
 
-1. 把 `$ConfigGitHubRepoUrl` 改成自己的仓库地址（HTTPS 与 SSH 都支持）；
+1. 在 `Product.props` 中设置 `RepositoryUrl`。临时覆盖可使用 `-GitHubRepoUrl`。
 2. 设置令牌环境变量，脚本只读取、不落盘：
 
    ```powershell
@@ -176,7 +210,7 @@ src/
 
 | 变量 | 默认值 | 作用 |
 | --- | --- | --- |
-| `$ConfigGitHubRepoUrl` | `https://github.com/dreamcatgit/MultiWindowManager.git` | GitHub 个人仓库，必改 |
+| `$ConfigGitHubRepoUrl` | 空 | 可选的 GitHub 地址覆盖，默认取 `Product.props` 的 `RepositoryUrl` |
 | `$ConfigGitHubRemoteName` | `github` | GitHub 远端名，缺失时自动添加，地址不一致自动对齐 |
 | `$ConfigPushPrimary` | `$true` | 是否同时推内网主仓库；`$false` 时只推 GitHub |
 | `$ConfigPrimaryRemoteName` | `origin` | 主仓库远端名 |
@@ -264,13 +298,7 @@ src/
 
 ### 更新渠道
 
-本构建**关闭了内置更新检查**：`src/WinMux.Shell/Update/UpdateService.cs` 中 `Enabled = false`，启动静默检查、帮助菜单「检查更新」、关于窗口的更新区、设置中的更新分组都不会再访问网络。
-
-原因是发布源常量仍指向上游项目 `rennerdo30/winmux`，检查只会把上游发行版当作更新提供，覆盖掉本仓库的改动。要接自己的渠道：
-
-1. 在自己的仓库发布 release（资产命名与校验和遵循 `GitHubReleases` / `UpdateInstaller` 的既有约定）；
-2. 修改 `UpdateService.cs` 中 `Links.Owner` 与 `Links.Repository`；
-3. 把 `Enabled` 改回 `true`。
+默认关闭内置更新。要启用，请先在自己的 GitHub 仓库发布符合现有资产命名和校验和约定的版本，再在 [Product.props](Product.props) 中把 `WinMuxUpdatesEnabled` 设为 `true` 并重新构建。更新仓库默认使用 `RepositoryUrl`，也可通过 `WinMuxUpdateRepositoryUrl` 单独指定。
 
 ## 数据目录与配置
 
@@ -343,4 +371,4 @@ $env:AVALONIA_TELEMETRY_OPTOUT = '1'
 
 ## 许可
 
-本项目派生自 MIT 许可的 WinMux 底座。打包产物会包含 `THIRD-PARTY-NOTICES.txt`；第三方组件的许可与声明由 `scripts/third-party-notices.ps1` 汇总。
+上游 WinMux 由 [rennerdo30](https://github.com/rennerdo30) 和上游贡献者开发。当前分支由 [dreamcatgit](https://github.com/dreamcatgit) 维护和发布。二次开发署名单独列出，原 [MIT 许可证与 rennerdo30 版权声明](src/LICENSE) 随源码和发行包保留。第三方组件的许可与声明汇总在发行包的 `THIRD-PARTY-NOTICES.txt`。

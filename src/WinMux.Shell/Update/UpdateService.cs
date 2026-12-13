@@ -1,25 +1,20 @@
 using WinMux.Core.Update;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Update;
 
-/// <summary>Where WinMux lives on the web. One place, so a rename is one edit.</summary>
+/// <summary>读取根目录产品配置生成的项目链接。</summary>
 internal static class Links
 {
-    public const string Owner = "rennerdo30";
-    public const string Repository = "winmux";
-
-    public const string Repo = $"https://github.com/{Owner}/{Repository}";
-    public const string Documentation = $"https://{Owner}.github.io/{Repository}/";
-    public const string Releases = $"{Repo}/releases";
-    public const string Issues = $"{Repo}/issues";
-    public const string Licence = $"{Repo}/blob/main/LICENSE";
+    public static string Repo { get; } = ProductIdentity.GetMetadata("RepositoryUrl");
+    public static string Source { get; } = ProductIdentity.GetMetadata("SourceUrl");
+    public static string Documentation { get; } = ProductIdentity.GetMetadata("DocumentationUrl");
+    public static string Releases { get; } = ProductIdentity.GetMetadata("ReleasesUrl");
+    public static string Issues { get; } = ProductIdentity.GetMetadata("IssuesUrl");
+    public static string Licence { get; } = ProductIdentity.GetMetadata("LicenseUrl");
 
     /// <summary>
-    /// Open a URL in whatever the user uses for URLs.
-    ///
-    /// <c>UseShellExecute</c> is what makes the string a *request to the shell* rather than an
-    /// attempt to execute it, which is also what keeps this from being a way to run arbitrary
-    /// programs: every caller passes a constant from this class.
+    /// 使用系统浏览器打开 HTTPS 链接。
     /// </summary>
     public static bool Open(string url)
     {
@@ -47,23 +42,8 @@ internal static class Links
 /// </summary>
 internal static class UpdateService
 {
-    /// <summary>
-    /// Whether this build checks for, downloads, or installs updates at all.
-    ///
-    /// <para>
-    /// Off in this fork. The release feed still belongs to the upstream project (see
-    /// <see cref="Links"/>), so a check could only ever offer to replace this build with one that
-    /// does not contain its changes. Turning it off here rather than relying on the per-user setting
-    /// means a fresh data directory cannot silently bring the offer back.
-    /// </para>
-    ///
-    /// <para>
-    /// The machinery is kept intact so this can become the fork's own channel later: publish
-    /// releases in your repository, change <see cref="Links.Owner"/> and
-    /// <see cref="Links.Repository"/>, then set this to <c>true</c>.
-    /// </para>
-    /// </summary>
-    public static readonly bool Enabled = false;
+    /// <summary>读取产品配置中是否允许使用内置更新。</summary>
+    public static bool Enabled { get; } = bool.TryParse(ProductIdentity.GetMetadata("UpdatesEnabled"), out var enabled) && enabled;
 
     /// <summary>
     /// The running version, including any prerelease suffix.
@@ -104,7 +84,7 @@ internal static class UpdateService
         CancellationToken cancellationToken = default)
     {
         using var http = GitHubReleases.CreateClient();
-        var releases = await new GitHubReleases(http, Links.Owner, Links.Repository)
+        var releases = await CreateReleaseFeed(http)
             .ListAsync(cancellationToken);
 
         return UpdateCheck.Decide(releases, Current, channel);
@@ -120,7 +100,23 @@ internal static class UpdateService
             return new UpdateStageResult(false, null, problem);
 
         using var http = GitHubReleases.CreateClient();
-        var installer = new UpdateInstaller(new GitHubReleases(http, Links.Owner, Links.Repository));
+        var installer = new UpdateInstaller(CreateReleaseFeed(http));
         return await installer.StageAsync(decision, progress, cancellationToken);
+    }
+
+    /// <summary>从产品配置的 GitHub 仓库地址创建更新源。</summary>
+    private static GitHubReleases CreateReleaseFeed(HttpClient client)
+    {
+        var address = ProductIdentity.GetMetadata("UpdateRepositoryUrl");
+        if (Uri.TryCreate(address, UriKind.Absolute, out var url) &&
+            url.Scheme == Uri.UriSchemeHttps && url.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = url.AbsolutePath.Trim('/').Split('/');
+            if (parts.Length == 2 && parts.All(part => part.Length > 0))
+                return new GitHubReleases(client, parts[0], parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1]);
+        }
+
+        throw new InvalidOperationException(Loc.T("The configured update URL must be a GitHub repository address.",
+            "配置的更新源必须是 GitHub 仓库地址。"));
     }
 }

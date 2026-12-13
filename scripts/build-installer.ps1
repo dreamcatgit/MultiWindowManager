@@ -43,7 +43,8 @@ try {
     if ($exitCode -ne 0 -or -not $version) { throw '无法从 MSBuild 读取产品版本。' }
     $version = $version.Trim()
 
-    $productJson = & $dotnet msbuild $shellProject -getProperty:Product,WinMuxIconPath -p:Platform=x64 -nologo
+    $properties = 'Product,WinMuxIconPath,WinMuxPublisher,RepositoryUrl,WinMuxIssuesUrl,WinMuxReleasesUrl,Copyright'
+    $productJson = & $dotnet msbuild $shellProject "-getProperty:$properties" -p:Platform=x64 -nologo
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) { throw '无法读取产品名称和安装图标。' }
     $product = ($productJson -join "`n" | ConvertFrom-Json).Properties
@@ -69,7 +70,20 @@ try {
     $script = Join-Path $repo 'installer\WinMux.iss'
 
     Write-Host "Building the WinMux $version setup program..." -ForegroundColor Cyan
-    & $Iscc "/DAppVersion=$version" "/DNumericVersion=$numeric" "/DProductName=$($product.Product)" "/DProductIcon=$($product.WinMuxIconPath)" "/DSourceDir=$SourceDirectory" "/DOutputDir=$output" '/Q' $script
+    $defines = @(
+        "/DAppVersion=$version"
+        "/DNumericVersion=$numeric"
+        "/DProductName=$($product.Product)"
+        "/DProductIcon=$($product.WinMuxIconPath)"
+        "/DProductPublisher=$($product.WinMuxPublisher)"
+        "/DProductRepository=$($product.RepositoryUrl)"
+        "/DProductIssues=$($product.WinMuxIssuesUrl)"
+        "/DProductReleases=$($product.WinMuxReleasesUrl)"
+        "/DProductCopyright=$($product.Copyright)"
+        "/DSourceDir=$SourceDirectory"
+        "/DOutputDir=$output"
+    )
+    & $Iscc @defines '/Q' $script
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) { throw "ISCC failed with exit code $exitCode." }
 
