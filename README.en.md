@@ -2,6 +2,8 @@
 
 [简体中文](README.md) | English
 
+Find the downloads under Assets on the [GitHub Release v0.0.0-alpha.0.4 page](https://github.com/dreamcatgit/MultiWindowManager/releases/tag/v0.0.0-alpha.0.4).
+
 A multi-pane terminal manager for Windows, forked from the WinMux 0.8.3 base (.NET 10 + Avalonia 12).
 On top of the original pane, tab, and session-restore features, this repository adds **Simplified Chinese localization** and **script tabs** (drag a `.ps1` / `.psm1` into the window to create a runnable, manageable tab).
 

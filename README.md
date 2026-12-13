@@ -2,6 +2,8 @@
 
 简体中文 | [English](README.en.md)
 
+请从该版本页面进入查看附件：[GitHub Release v0.0.0-alpha.0.4](https://github.com/dreamcatgit/MultiWindowManager/releases/tag/v0.0.0-alpha.0.4)
+
 Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + Avalonia 12）二次开发。
 在保留原有窗格、标签、会话恢复能力的基础上，本仓库增加了**简体中文本地化**与**脚本 Tab**（把 `.ps1` / `.psm1` 拖进窗口即可创建可管理、可运行的标签页）。
 
