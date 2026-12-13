@@ -193,11 +193,13 @@ src/
 
 ```powershell
 .\release-github.ps1 -DryRun                 # 只预览：改动、版本号、产物路径、令牌是否就绪
-.\release-github.ps1                         # 完整发布
-.\release-github.ps1 -SkipPackages           # 复用 dist / artifacts 中已有的同版本产物
-.\release-github.ps1 -SkipUpload             # 只提交、打包、推送、打标签，不发 Release
-.\release-github.ps1 -SkipPush               # 只提交、打包、上传，不推代码
-.\release-github.ps1 -GitHubRepoUrl https://github.com/<你>/<仓库>.git -Message 'chore: 发布'
+.\release-github.ps1 -CreateRepository -UpdateRepository  # 创建仓库或同步仓库资料
+.\release-github.ps1 -UpdateRepository                    # 只同步仓库描述和主题
+.\release-github.ps1 -Publish                         # 完整发布
+.\release-github.ps1 -Publish -SkipPackages           # 复用 dist / artifacts 中已有的同版本产物
+.\release-github.ps1 -Publish -SkipUpload             # 只提交、打包、推送、打标签，不发 Release
+.\release-github.ps1 -Publish -SkipPush               # 只提交、打包、上传，不推代码
+.\release-github.ps1 -Publish -GitHubRepoUrl https://github.com/<你>/<仓库>.git -Message 'chore: 发布'
 ```
 
 只打包、不上传时可直接调用公共脚本并改参数：
@@ -212,7 +214,7 @@ src/
 
 ```powershell
 .\release-github.ps1 -UpdateDocs      # 只同步文档，不提交、不打包、不推送
-.\release-github.ps1 -NoDocsUpdate    # 本次发布跳过文档同步
+.\release-github.ps1 -Publish -NoDocsUpdate    # 本次发布跳过文档同步
 ```
 
 完整的变量逐项说明、参数覆盖表、打包配方与常见问题见：

@@ -184,11 +184,13 @@ Common commands:
 
 ```powershell
 .\release-github.ps1 -DryRun                 # Preview: changes, version, artifact paths, token readiness
-.\release-github.ps1                         # Full release
-.\release-github.ps1 -SkipPackages           # Reuse same-version artifacts already in dist / artifacts
-.\release-github.ps1 -SkipUpload             # Commit, package, push, tag; no Release
-.\release-github.ps1 -SkipPush               # Commit, package, upload; no push
-.\release-github.ps1 -GitHubRepoUrl https://github.com/<you>/<repo>.git -Message 'chore: release'
+.\release-github.ps1 -CreateRepository -UpdateRepository  # Create or sync repository metadata only
+.\release-github.ps1 -UpdateRepository                    # Sync description and topics only
+.\release-github.ps1 -Publish                         # Full release
+.\release-github.ps1 -Publish -SkipPackages           # Reuse same-version artifacts already in dist / artifacts
+.\release-github.ps1 -Publish -SkipUpload             # Commit, package, push, tag; no Release
+.\release-github.ps1 -Publish -SkipPush               # Commit, package, upload; no push
+.\release-github.ps1 -Publish -GitHubRepoUrl https://github.com/<you>/<repo>.git -Message 'chore: release'
 ```
 
 To package without uploading, call the public scripts directly and change their parameters:
@@ -203,7 +205,7 @@ Before committing, a release run automatically syncs the config variable tables 
 
 ```powershell
 .\release-github.ps1 -UpdateDocs      # Sync docs only; no commit, packaging, or push
-.\release-github.ps1 -NoDocsUpdate    # Skip the sync for this release run
+.\release-github.ps1 -Publish -NoDocsUpdate    # Skip the sync for this release run
 ```
 
 For the full variable reference, parameter overrides, packaging recipes, and troubleshooting see:

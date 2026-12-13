@@ -3,7 +3,7 @@
     <!-- 显示名称用于程序标题、程序集产品信息和安装界面。 -->
     <WinMuxDisplayName>WinMux</WinMuxDisplayName>
     <!-- 填写 1.2.3 或 1.2.3-beta.1 可固定版本。留空时由 Git 标签计算。 -->
-    <WinMuxProductVersion></WinMuxProductVersion>
+    <WinMuxProductVersion>0.0.0-alpha.0.4</WinMuxProductVersion>
     <!-- ICO 用于 Windows 可执行文件及安装包，PNG 用于应用内的标题栏和关于窗口。 -->
     <WinMuxIconPath>$(MSBuildThisFileDirectory)assets/winmux.ico</WinMuxIconPath>
     <WinMuxLogoPath>$(MSBuildThisFileDirectory)assets/winmux-256.png</WinMuxLogoPath>

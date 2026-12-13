@@ -68,6 +68,8 @@ $env:GITHUB_TOKEN = 'ghp_xxxxxxxx'
 
 The script checks the current PowerShell process first, then the current Windows user's environment variables. Within each scope it checks the names in `$ConfigTokenEnvNames`, which defaults to `GITHUB_TOKEN` then `GH_TOKEN`. An already-open terminal can use a token saved in the Windows user scope.
 
+Edit [GitHub.Release.psd1](../GitHub.Release.psd1) to set the repository description, topics, and default visibility. `-CreateRepository` creates a missing personal repository, public by default. `-UpdateRepository` syncs the description and the complete topics list. Add `-UpdateVisibility` to change an existing repository's visibility. Running with no operation switches previews the plan. Packaging and release upload require `-Publish`.
+
 ### 3.3 Optional settings
 
 - Commit identity: `$ConfigGitUserName` / `$ConfigGitUserEmail`, written locally only when the repository has none;
@@ -161,23 +163,27 @@ Parameters override the config block for the common cases; everything else must 
 ```powershell
 # Preview: what would be committed, the version, the artifact paths
 .\release-github.ps1 -DryRun
+.\release-github.ps1 -CreateRepository -UpdateRepository  # Create or sync repository metadata only
+.\release-github.ps1 -UpdateRepository                    # Sync description and topics only
 
 # Full release: commit + dual push + tag + release
 $env:GITHUB_TOKEN = 'ghp_xxxxxxxx'
-.\release-github.ps1
+.\release-github.ps1 -Publish
 
 # Code sync only: no packaging, no release
-.\release-github.ps1 -SkipPackages -SkipUpload -Message 'chore: sync code'
+.\release-github.ps1 -Publish -SkipPackages -SkipUpload -Message 'chore: sync code'
 
 # Reuse existing artifacts and re-upload the release
-.\release-github.ps1 -SkipPackages
+.\release-github.ps1 -Publish -SkipPackages
 
 # Package and upload only; do not push
-.\release-github.ps1 -SkipPush
+.\release-github.ps1 -Publish -SkipPush
 
 # Publish to a different repository once
-.\release-github.ps1 -GitHubRepoUrl https://github.com/other/winmux.git
+.\release-github.ps1 -Publish -GitHubRepoUrl https://github.com/other/winmux.git
 ```
+
+The release summary lists the GitHub Release page and a verified download link for each uploaded asset. For prereleases such as `-alpha` builds, use the version link printed by the script.
 
 ## 7. Packaging only, without uploading
 
