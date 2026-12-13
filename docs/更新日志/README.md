@@ -1,8 +1,8 @@
 # 更新日志
 
-本日志记录 MultiWindowManager 对 [上游 WinMux](https://github.com/rennerdo30/winmux) 的二次开发。当前 [Product.props](../../Product.props) 中的 `WinMuxProductVersion` 为 **`0.0.0-alpha.0.4`**。配置版本决定下一次构建的版本标识，已上传的附件对应各自的发布标签。
+本日志记录 MultiWindowManager 对 [上游 WinMux](https://github.com/rennerdo30/winmux) 的二次开发。当前 [Product.props](../../Product.props) 中的 `WinMuxProductVersion` 为 **`0.0.0-alpha.0.5`**。配置版本决定下一次构建的版本标识，已上传的附件对应各自的发布标签。
 
-## 当前源码中的改进
+## v0.0.0-alpha.0.5（待发布）
 
 以下内容已进入当前源码，位于现有 `v0.0.0-alpha.0.4` 标签之后。需要从当前源码构建或等待后续发行包。
 
@@ -10,6 +10,7 @@
 - **弹窗本地化** 补齐退出和关闭标签确认、WSL 进程说明、打开会话、重命名、启动错误、工作目录集成和通知设置中的中英文文案。系统、远程服务和程序返回的原始错误详情仍会保留。
 - **产品配置和说明** 在 `Product.props` 中集中维护显示名称、版本、图标、作者和维护者、版权、关于页、更新源以及 GitHub 仓库链接和资料。可用 `Product.dev.props` 等文件覆盖不同构建环境的配置。
 - **GitHub 发布** 仓库资料同步和产物发布分开。默认运行发布脚本只预览，显式传入 `-Publish` 才打包和上传。发布结果会列出经过 GitHub 回读确认的下载链接。
+- **版本标签校验** 打包前检查本地和 GitHub 的版本标签。标签已指向旧提交时，使用新版本号发布当前提交。
 
 ## v0.0.0-alpha.0.4
 
