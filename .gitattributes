@@ -1,0 +1,8 @@
+# 源码和脚本统一使用 LF。
+* text=auto eol=lf
+
+# 二进制资源保持原字节。
+*.png binary
+*.ico binary
+*.dll binary
+*.exe binary

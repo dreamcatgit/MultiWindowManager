@@ -30,10 +30,18 @@ If the host only has an older SDK, the scripts resolve .NET 10 in this order (se
 3. `dotnet` on `PATH` (must ship a 10.x SDK);
 4. A local cache directory, `C:\Users\Administrator\.cache\dotnet10` by default (other accounts should pass `-DotnetRoot`).
 
+## Product configuration
+
+Edit root [Product.props](Product.props) to set the display name (`WinMuxDisplayName`), version (`WinMuxProductVersion`), executable and setup icon (`WinMuxIconPath`), and in-app logo (`WinMuxLogoPath`). Leave the version empty to use MinVer and Git tags. Use `$(MSBuildThisFileDirectory)assets/filename` for repository-relative artwork. Executable names, the installer ID, and session storage paths use stable WinMux identifiers.
+
 ## Repository layout
 
 ```text
 run_dev.ps1                     Development entry point (dotnet watch hot reload by default)
+Product.props                   Product version, name, and artwork
+Directory.Build.props          Shared MSBuild settings for the solution
+global.json                    Pinned .NET SDK version
+assets/                        Icons and icon generation script
 release-github.ps1              Local private release script (git-ignored, never published)
 run.cmd / publish.cmd           Double-click wrappers that call scripts\
 scripts/                        Build, run, packaging, and acceptance scripts plus fixtures
@@ -53,7 +61,6 @@ src/
   WinMux.Pty/                   ConPTY
   WinMux.Terminal/              Terminal emulation
   *.Tests/                      Layer tests
-  assets/                       Icons and build assets (referenced by csproj, must stay in src)
 ```
 
 ## Quick start

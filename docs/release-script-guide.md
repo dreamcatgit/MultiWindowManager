@@ -38,7 +38,7 @@ Behavioral notes:
 
 - The token is read from environment variables only. It is never written to the script or to git config. An HTTPS push that fails is retried with a token URL, and the token is not stored in the remote.
 - Every packaging script runs in a separate PowerShell process, so a child script calling `exit` cannot terminate the release script.
-- The version comes from git tags (MinVer); it is not a hard-coded constant.
+- The version comes from `WinMuxProductVersion` in root [Product.props](../Product.props). When empty, MinVer derives it from Git tags.
 
 ## 3. First-time configuration
 
@@ -181,7 +181,7 @@ $env:GITHUB_TOKEN = 'ghp_xxxxxxxx'
 
 ## 7. Packaging only, without uploading
 
-Call the scripts under `scripts\` directly and change their parameters. All three read the same MinVer version.
+Call the scripts under `scripts\` directly and change their parameters. All three read the same final version from MSBuild.
 
 ### 7.1 Publish folder (framework-dependent)
 
@@ -230,7 +230,7 @@ The script checks `coreclr.dll` / `hostfxr.dll` / `hostpolicy.dll` and reads the
 
 ## 8. Versions and tags
 
-- The version comes from MinVer: the nearest `v*` tag sets the base version, and the commit distance sets the suffix;
+- With no pinned version, MinVer derives the base version and suffix from Git tag history;
 - With no tags at all, the version looks like `0.0.0-alpha.0.N`, and the release is marked as a pre-release by default;
 - For a clean version such as `0.8.3`, tag the current commit `v0.8.3` before releasing;
 - The release script creates an annotated tag `v<version>` with the message `Release v<version>`;

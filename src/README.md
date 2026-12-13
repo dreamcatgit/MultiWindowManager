@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/winmux.svg" width="112" alt="WinMux logo: a window split into three panes, the focused one a terminal"></p>
+<p align="center"><img src="../assets/winmux.svg" width="112" alt="WinMux logo: a window split into three panes, the focused one a terminal"></p>
 
 <h1 align="center">WinMux</h1>
 

@@ -30,10 +30,27 @@ Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + 
 3. `PATH` 上的 `dotnet`（须带 10.x SDK）；
 4. 本地缓存目录，默认 `C:\Users\Administrator\.cache\dotnet10`（其他账号请用 `-DotnetRoot` 指定）。
 
+## 产品配置
+
+在根目录的 [Product.props](Product.props) 设置显示名称、版本和图标。
+
+| 参数 | 用途 |
+| --- | --- |
+| `WinMuxDisplayName` | 应用默认窗口标题、关于页、可执行文件产品名称和安装程序显示名称 |
+| `WinMuxProductVersion` | 固定版本，例如 `1.2.3` 或 `1.2.3-beta.1`。留空则由 MinVer 根据 Git 标签计算 |
+| `WinMuxIconPath` | 可执行文件和安装程序的 ICO 图标 |
+| `WinMuxLogoPath` | 标题栏和关于页显示的 PNG 图标 |
+
+仓库内资源路径可写成 `$(MSBuildThisFileDirectory)assets/文件名`。修改配置后重新构建或打包。程序文件名、安装 ID 和会话数据路径使用稳定的 WinMux 标识。
+
 ## 目录结构
 
 ```text
 run_dev.ps1                     开发入口（默认 dotnet watch 热重载）
+Product.props                   版本、名称和图标配置
+Directory.Build.props          解决方案共享的 MSBuild 设置
+global.json                    固定 .NET SDK 版本
+assets/                        图标资源和生成脚本
 release-github.ps1              本地私有发布脚本（已加入 .gitignore，不上传公开仓库）
 run.cmd / publish.cmd           双击即可运行的批处理包装（调用 scripts\ 下的脚本）
 scripts/                        构建、运行、打包、验收脚本与夹具
@@ -53,7 +70,6 @@ src/
   WinMux.Pty/                   ConPTY
   WinMux.Terminal/              终端仿真
   *.Tests/                      各层测试
-  assets/                       图标等构建资源（csproj 相对引用，必须留在 src）
 ```
 
 ## 快速开始

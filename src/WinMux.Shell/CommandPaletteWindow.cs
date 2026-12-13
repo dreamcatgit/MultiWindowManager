@@ -52,7 +52,7 @@ internal sealed class CommandPaletteWindow : Window
         _commands = CommandPaletteModel.Build(actions, bindings);
         _dispatch = dispatch;
 
-        Title = Loc.T("WinMux command palette", "WinMux 命令面板");
+        Title = Loc.T($"{ProductIdentity.DisplayName} command palette", $"{ProductIdentity.DisplayName} 命令面板");
         Width = PaletteWidth;
         SizeToContent = SizeToContent.Height;
         CanResize = false;

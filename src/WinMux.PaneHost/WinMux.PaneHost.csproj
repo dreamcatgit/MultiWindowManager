@@ -9,7 +9,7 @@
     <Platforms>x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\assets\winmux.ico</ApplicationIcon>
+    <ApplicationIcon>$(WinMuxIconPath)</ApplicationIcon>
     <NoWarn>CA1416</NoWarn>
   </PropertyGroup>
 </Project>

@@ -223,7 +223,7 @@ internal sealed partial class MainWindow : Window
         _bindings = new KeyBindingTable(keymapConfiguration);
         _keymap = new KeymapRouter(_bindings, _actions);
 
-        Title = string.IsNullOrWhiteSpace(title) ? "WinMux" : title;
+        Title = ProductIdentity.WindowTitle(title);
         Chrome.AppIcon.Apply(this);
         Width = tree.Bounds.Width > 0 ? Math.Max(640, tree.Bounds.Width) : 1400;
         Height = tree.Bounds.Height > 0 ? Math.Max(400, tree.Bounds.Height) : 860;
@@ -2930,7 +2930,7 @@ internal sealed partial class MainWindow : Window
 
         var window = snapshot.Windows[0];
         _tree = SessionMapper.FromSnapshot(window);
-        Title = string.IsNullOrWhiteSpace(window.Title) ? "WinMux" : window.Title;
+        Title = ProductIdentity.WindowTitle(window.Title);
 
         await StartPanesAsync();
         _cwdCaptureTimer.Start();
@@ -3004,7 +3004,10 @@ internal sealed partial class MainWindow : Window
     internal WindowSnapshot CaptureSnapshot()
     {
         RefreshPaneRestoreStates();
-        var snapshot = SessionMapper.ToSnapshot(_tree, Title ?? "WinMux");
+        var savedTitle = Title is null || Title == ProductIdentity.DisplayName
+            ? ProductIdentity.DefaultWindowTitle
+            : Title;
+        var snapshot = SessionMapper.ToSnapshot(_tree, savedTitle);
         var width = Math.Max(1, (int)Math.Round(Bounds.Width > 0 ? Bounds.Width : Width));
         var height = Math.Max(1, (int)Math.Round(Bounds.Height > 0 ? Bounds.Height : Height));
         return snapshot with { Bounds = new CoreRect(Position.X, Position.Y, width, height) };

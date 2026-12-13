@@ -189,7 +189,7 @@ internal static class ShellToolbar
                 Leaf(Loc.T("Release notes", "发行说明"), () => Update.Links.Open(Update.Links.Releases)),
                 Leaf(Loc.T("Report an issue", "报告问题"), () => Update.Links.Open(Update.Links.Issues)),
                 new Separator(),
-                Leaf(Loc.T("About WinMux", "关于 WinMux"), () => dispatch(ShellActionNames.ShowAbout)),
+                Leaf(Loc.T($"About {ProductIdentity.DisplayName}", $"关于 {ProductIdentity.DisplayName}"), () => dispatch(ShellActionNames.ShowAbout)),
                 Leaf(Loc.T("Check for updates", "检查更新"), () => dispatch(ShellActionNames.CheckForUpdates)),
             },
         };

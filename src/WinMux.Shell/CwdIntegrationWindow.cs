@@ -18,7 +18,7 @@ internal sealed class CwdIntegrationWindow : Window
     public CwdIntegrationWindow(ProfileInstaller installer, ProfileInstallationReport report)
     {
         _installer = installer;
-        Title = Loc.T("WinMux working-directory setup", "WinMux 工作目录设置");
+        Title = Loc.T($"{ProductIdentity.DisplayName} working-directory setup", $"{ProductIdentity.DisplayName} 工作目录设置");
         Width = 680;
         Height = 520;
         MinWidth = 520;

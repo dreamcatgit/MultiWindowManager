@@ -1,0 +1,22 @@
+<Project>
+  <!-- 只为 src 下的正式解决方案导入产品配置，参考项目保留自己的构建设置。 -->
+  <PropertyGroup>
+    <_WinMuxSolutionPath>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', 'src', 'WinMux.slnx'))</_WinMuxSolutionPath>
+    <_IsWinMuxProject Condition="'$([MSBuild]::GetPathOfFileAbove(WinMux.slnx, $(MSBuildProjectDirectory)))' == '$(_WinMuxSolutionPath)'">true</_IsWinMuxProject>
+  </PropertyGroup>
+  <Import Project="Product.props" Condition="'$(_IsWinMuxProject)' == 'true'" />
+
+  <PropertyGroup Condition="'$(_IsWinMuxProject)' == 'true'">
+    <Product>$(WinMuxDisplayName)</Product>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <Version Condition="'$(WinMuxProductVersion)' != ''">$(WinMuxProductVersion)</Version>
+    <MinVerSkip Condition="'$(WinMuxProductVersion)' != ''">true</MinVerSkip>
+    <!-- 使用锁文件记录依赖版本和哈希。 -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_IsWinMuxProject)' == 'true'">
+    <!-- 保留构建期依赖，便于清空固定版本后恢复 Git 标签定版。 -->
+    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

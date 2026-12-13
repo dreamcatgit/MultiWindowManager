@@ -327,7 +327,7 @@ internal static class Program
         return new SessionSnapshot
         {
             SavedAt = DateTimeOffset.UtcNow,
-            Windows = [SessionMapper.ToSnapshot(tree, "WinMux")],
+            Windows = [SessionMapper.ToSnapshot(tree, ProductIdentity.DefaultWindowTitle)],
         };
     }
 

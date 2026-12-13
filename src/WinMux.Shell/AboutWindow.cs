@@ -78,7 +78,7 @@ internal sealed class AboutWindow : Window
         _restart = restart;
         _updatesEnabled = updatesEnabled;
 
-        Title = Loc.T("About WinMux", "关于 WinMux");
+        Title = Loc.T($"About {ProductIdentity.DisplayName}", $"关于 {ProductIdentity.DisplayName}");
         Width = ContentWidth;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -166,7 +166,7 @@ internal sealed class AboutWindow : Window
             {
                 new TextBlock
                 {
-                    Text = "WinMux",
+                    Text = ProductIdentity.DisplayName,
                     FontSize = Palette.SubtitleSize,
                     FontWeight = FontWeight.SemiBold,
                     Foreground = Palette.TextBrush,
@@ -345,22 +345,22 @@ internal sealed class AboutWindow : Window
                 Loc.T("Check again", "再次检查")),
 
             UpdateState.Available when release is not null => (
-                Loc.T($"WinMux {release.Version} is available", $"WinMux {release.Version} 已可用"),
+                Loc.T($"{ProductIdentity.DisplayName} {release.Version} is available", $"{ProductIdentity.DisplayName} {release.Version} 已可用"),
                 Loc.T("Downloading checks the release against its published SHA-256 before anything is " +
                       "installed. You will be asked to restart afterwards.",
                     "下载时会先用发行版公布的 SHA-256 校验，然后才会安装。完成后会提示你重启。"),
                 Loc.T("Download and install", "下载并安装")),
 
             UpdateState.NotInstallable when release is not null => (
-                Loc.T($"WinMux {release.Version} is published, but not for this machine",
-                    $"WinMux {release.Version} 已发布，但不适用于这台计算机"),
+                Loc.T($"{ProductIdentity.DisplayName} {release.Version} is published, but not for this machine",
+                    $"{ProductIdentity.DisplayName} {release.Version} 已发布，但不适用于这台计算机"),
                 Loc.T("The release has no 64-bit Windows package. Check the release notes for why.",
                     "该发行版没有 64 位 Windows 包。原因见发行说明。"),
                 Loc.T("Check again", "再次检查")),
 
             UpdateState.Downloading when release is not null => (
-                Loc.T($"Downloading WinMux {release.Version} — {(int)(_updates.Progress * 100)}%",
-                    $"正在下载 WinMux {release.Version} — {(int)(_updates.Progress * 100)}%"),
+                Loc.T($"Downloading {ProductIdentity.DisplayName} {release.Version} — {(int)(_updates.Progress * 100)}%",
+                    $"正在下载 {ProductIdentity.DisplayName} {release.Version} — {(int)(_updates.Progress * 100)}%"),
                 Loc.T("You can close this window; the download carries on.",
                     "你可以关闭此窗口，下载会继续进行。"),
                 null),

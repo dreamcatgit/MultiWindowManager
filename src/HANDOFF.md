@@ -9,6 +9,8 @@ Ordinary startup restores the saved layout without adding CMD. See
 
 ## What just happened
 
+**2026-12-13：** 根目录 `Product.props` 统一提供版本、显示名称和图标。SDK、MSBuild 共享设置和应用图标资源移到根目录，安装器读取同一套产品属性。
+
 **2026-12-13：** 多脚本终端的输出解析在后台分块处理。隐藏标签继续接收输出并暂停重绘，失焦的可见终端降低刷新频率，重复工作目录报告合并。四路真实 Windows 伪终端的并发输出和标签切换已通过回归测试。
 
 **2026-12-11：** 从文件浏览器运行 PowerShell 脚本时，脚本使用目录左侧的独立终端区。文件浏览器的默认标题、右键菜单和文件操作状态跟随应用语言。

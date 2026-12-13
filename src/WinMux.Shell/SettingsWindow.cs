@@ -56,7 +56,7 @@ internal sealed class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(profiles);
         _profiles = [.. profiles];
 
-        Title = Loc.T("WinMux settings", "WinMux 设置");
+        Title = Loc.T($"{ProductIdentity.DisplayName} settings", $"{ProductIdentity.DisplayName} 设置");
 
         // Sized and resizable rather than shrink-wrapped and fixed. The page is about 2,100px of
         // cards; at the old fixed 640px viewport that was three and a third screens of scrolling

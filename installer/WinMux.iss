@@ -18,15 +18,21 @@
 #ifndef OutputDir
   #define OutputDir "..\dist"
 #endif
+#ifndef ProductName
+  #error 请从产品配置传入 ProductName
+#endif
+#ifndef ProductIcon
+  #error 请从产品配置传入 ProductIcon
+#endif
 
 [Setup]
 ; Never change this. Windows recognises an installed WinMux by it, upgrades find their way to the
 ; same folder by it, and the in-app updater (UpdateInstaller.InstallerAppId) writes the new version
 ; under it. The doubled brace is how Inno Setup spells a literal one.
 AppId={{8D6AF144-4CE1-44AA-83DD-DBA38FEF9DA8}
-AppName=WinMux
+AppName={#ProductName}
 AppVersion={#AppVersion}
-AppVerName=WinMux {#AppVersion}
+AppVerName={#ProductName} {#AppVersion}
 AppPublisher=WinMux contributors
 AppPublisherURL=https://github.com/rennerdo30/winmux
 AppSupportURL=https://github.com/rennerdo30/winmux/issues
@@ -34,7 +40,7 @@ AppUpdatesURL=https://github.com/rennerdo30/winmux/releases
 AppCopyright=Copyright (c) 2026 rennerdo30 and WinMux contributors
 VersionInfoVersion={#NumericVersion}
 VersionInfoProductTextVersion={#AppVersion}
-VersionInfoDescription=WinMux setup
+VersionInfoDescription={#ProductName} setup
 
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\WinMux
@@ -48,9 +54,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 
 LicenseFile=..\src\LICENSE
-SetupIconFile=..\src\assets\winmux.ico
+SetupIconFile={#ProductIcon}
 UninstallDisplayIcon={app}\WinMux.exe
-UninstallDisplayName=WinMux
+UninstallDisplayName={#ProductName}
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
@@ -73,7 +79,7 @@ Name: "{autoprograms}\WinMux"; Filename: "{app}\WinMux.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\WinMux"; Filename: "{app}\WinMux.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\WinMux.exe"; Description: "{cm:LaunchProgram,WinMux}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\WinMux.exe"; Description: "{cm:LaunchProgram,{#ProductName}}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; The in-app updater adds files the installer never listed — a new library in a later release —
