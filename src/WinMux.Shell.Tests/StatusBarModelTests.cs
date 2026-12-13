@@ -1,4 +1,5 @@
 using WinMux.Core.Model;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Tests;
 
@@ -21,21 +22,21 @@ public sealed class StatusBarModelTests
         // interface does not present them identically either.
         var cwd = new WorkingDirectory(@"E:\Development\winmux", CwdSource.ShellReported, Now);
 
-        Assert.Equal(@"E:\Development\winmux · shell-reported", StatusBarModel.Describe(cwd));
+        Assert.Equal(Loc.T(@"E:\Development\winmux · shell-reported", @"E:\Development\winmux · 由 Shell 报告"), StatusBarModel.Describe(cwd));
     }
 
     [Fact]
     public void Each_strategy_is_named_in_words_rather_than_by_its_enum()
     {
-        Assert.Contains("running program", StatusBarModel.Describe(new WorkingDirectory("C:\\", CwdSource.ProcessDeepest, Now)));
-        Assert.Contains("launched", StatusBarModel.Describe(new WorkingDirectory("C:\\", CwdSource.LaunchDirectory, Now)));
+        Assert.Contains(Loc.T("running program", "运行中的程序"), StatusBarModel.Describe(new WorkingDirectory("C:\\", CwdSource.ProcessDeepest, Now)));
+        Assert.Contains(Loc.T("launched", "启动目录"), StatusBarModel.Describe(new WorkingDirectory("C:\\", CwdSource.LaunchDirectory, Now)));
     }
 
     [Fact]
     public void An_uncaptured_directory_says_so_rather_than_showing_nothing()
     {
         // "not captured" is the state a user can act on: it means the shell snippet is missing.
-        Assert.Equal("directory not captured", StatusBarModel.Describe(WorkingDirectory.None));
+        Assert.Equal(Loc.T("directory not captured", "未获取工作目录"), StatusBarModel.Describe(WorkingDirectory.None));
     }
 
     [Fact]
@@ -43,7 +44,7 @@ public sealed class StatusBarModelTests
     {
         var unknown = new WorkingDirectory(@"C:\somewhere", CwdSource.Unknown, Now);
 
-        Assert.Equal("directory not captured", StatusBarModel.Describe(unknown));
+        Assert.Equal(Loc.T("directory not captured", "未获取工作目录"), StatusBarModel.Describe(unknown));
     }
 
     [Fact]
@@ -51,14 +52,14 @@ public sealed class StatusBarModelTests
     {
         var cwd = new WorkingDirectory(@"C:\work", CwdSource.ShellReported, Now);
 
-        Assert.Equal(@"build  ·  C:\work · shell-reported", StatusBarModel.Location("build", cwd));
+        Assert.Equal(Loc.T(@"build  ·  C:\work · shell-reported", @"build  ·  C:\work · 由 Shell 报告"), StatusBarModel.Location("build", cwd));
     }
 
     [Fact]
     public void With_no_pane_the_location_says_so()
     {
-        Assert.Equal("no pane", StatusBarModel.Location(null, null));
-        Assert.Equal("no pane", StatusBarModel.Location("   ", null));
+        Assert.Equal(Loc.T("no pane", "无活动窗格"), StatusBarModel.Location(null, null));
+        Assert.Equal(Loc.T("no pane", "无活动窗格"), StatusBarModel.Location("   ", null));
     }
 
     [Fact]
@@ -73,25 +74,25 @@ public sealed class StatusBarModelTests
     [Fact]
     public void A_session_that_has_never_been_written_says_so()
     {
-        Assert.Contains("not saved yet", StatusBarModel.Session("work.toml", null, saving: false, Now));
+        Assert.Contains(Loc.T("not saved yet", "尚未保存"), StatusBarModel.Session("work.toml", null, saving: false, Now));
     }
 
     [Fact]
     public void Saving_outranks_the_last_save_time()
     {
-        Assert.Contains("saving", StatusBarModel.Session("work.toml", Now, saving: true, Now));
+        Assert.Contains(Loc.T("saving", "正在保存"), StatusBarModel.Session("work.toml", Now, saving: true, Now));
     }
 
     [Theory]
-    [InlineData(2, "just now")]
-    [InlineData(30, "30s ago")]
-    [InlineData(300, "5m ago")]
-    public void A_recent_save_is_described_relatively(int secondsAgo, string expected)
+    [InlineData(2, "just now", "刚刚已保存")]
+    [InlineData(30, "30s ago", "30 秒前已保存")]
+    [InlineData(300, "5m ago", "5 分钟前已保存")]
+    public void A_recent_save_is_described_relatively(int secondsAgo, string english, string chinese)
     {
         // An absolute timestamp is not a status; "saved 4s ago" is what says persistence is alive.
         var text = StatusBarModel.Session("work.toml", Now.AddSeconds(-secondsAgo), saving: false, Now);
 
-        Assert.Contains(expected, text, StringComparison.Ordinal);
+        Assert.Contains(Loc.T(english, chinese), text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -109,8 +110,8 @@ public sealed class StatusBarModelTests
 
         // Armed is a mode, and a mode with no visible state is how a stray keystroke closes a pane.
         var armed = StatusBarModel.Prefix("Ctrl+B", armed: true);
-        Assert.Contains("close", armed, StringComparison.Ordinal);
-        Assert.Contains("split", armed, StringComparison.Ordinal);
+        Assert.Contains(Loc.T("close", "关闭"), armed, StringComparison.Ordinal);
+        Assert.Contains(Loc.T("split", "拆分"), armed, StringComparison.Ordinal);
     }
 
     [Fact]

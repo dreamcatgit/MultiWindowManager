@@ -1,4 +1,5 @@
 using WinMux.Core.Model;
+using WinMux.Shell.Localization;
 
 namespace WinMux.Shell;
 
@@ -27,73 +28,60 @@ public readonly record struct StatusBarText(string Location, string Session, str
 /// </summary>
 public static class StatusBarModel
 {
-    /// <summary>How a captured directory is described, worst source to best.</summary>
+    /// <summary>显示已捕获的工作目录及其来源。</summary>
     public static string Describe(WorkingDirectory cwd)
     {
         ArgumentNullException.ThrowIfNull(cwd);
-        if (!cwd.IsKnown) return "directory not captured";
+        if (!cwd.IsKnown) return Loc.T("directory not captured", "未获取工作目录");
 
         var how = cwd.Source switch
         {
-            CwdSource.ShellReported => "shell-reported",
-            CwdSource.ProcessDeepest => "from the running program",
-            CwdSource.ProcessRoot => "from the process",
-            CwdSource.LaunchDirectory => "where it was launched",
-            _ => "unknown",
+            CwdSource.ShellReported => Loc.T("shell-reported", "由 Shell 报告"),
+            CwdSource.ProcessDeepest => Loc.T("from the running program", "来自运行中的程序"),
+            CwdSource.ProcessRoot => Loc.T("from the process", "来自进程"),
+            CwdSource.LaunchDirectory => Loc.T("where it was launched", "启动目录"),
+            _ => Loc.T("unknown", "来源未知"),
         };
 
         return $"{cwd.Path} · {how}";
     }
 
-    /// <summary>
-    /// The left segment: the focused pane, and where it is.
-    ///
-    /// A pane with no captured directory says so rather than showing nothing, because "not
-    /// captured" is the state a user can act on — it means installing the shell snippet.
-    /// </summary>
+    /// <summary>显示当前窗格及其工作目录状态。</summary>
     public static string Location(string? paneTitle, WorkingDirectory? cwd) =>
         string.IsNullOrWhiteSpace(paneTitle)
-            ? "no pane"
+            ? Loc.T("no pane", "无活动窗格")
             : $"{paneTitle}  ·  {Describe(cwd ?? WorkingDirectory.None)}";
 
-    /// <summary>
-    /// The middle segment: the session file and its save state.
-    ///
-    /// Persistence is priority 1 and was invisible; a user had no way to know whether the thing the
-    /// product exists to do had happened.
-    /// </summary>
+    /// <summary>显示会话文件名及其保存状态。</summary>
     public static string Session(string? sessionPath, DateTimeOffset? savedAt, bool saving, DateTimeOffset now)
     {
         var name = string.IsNullOrWhiteSpace(sessionPath)
-            ? "unsaved session"
+            ? Loc.T("unsaved session", "未保存的会话")
             : System.IO.Path.GetFileName(sessionPath);
 
-        if (saving) return $"{name} · saving…";
-        if (savedAt is not { } at) return $"{name} · not saved yet";
+        if (saving) return Loc.T($"{name} · saving…", $"{name} · 正在保存…");
+        if (savedAt is not { } at) return Loc.T($"{name} · not saved yet", $"{name} · 尚未保存");
 
         var age = now - at;
         var when = age < TimeSpan.FromSeconds(10)
-            ? "just now"
+            ? Loc.T("just now", "刚刚")
             : age < TimeSpan.FromMinutes(1)
-                ? $"{(int)age.TotalSeconds}s ago"
+                ? Loc.T($"{(int)age.TotalSeconds}s ago", $"{(int)age.TotalSeconds} 秒前")
                 : age < TimeSpan.FromHours(1)
-                    ? $"{(int)age.TotalMinutes}m ago"
+                    ? Loc.T($"{(int)age.TotalMinutes}m ago", $"{(int)age.TotalMinutes} 分钟前")
                     : at.ToLocalTime().ToString("HH:mm");
 
-        return $"{name} · saved {when}";
+        return Loc.T($"{name} · saved {when}", $"{name} · {when}已保存");
     }
 
-    /// <summary>
-    /// The right segment: the prefix, or what it can do now that it is armed.
-    ///
-    /// Armed is a mode, and a mode with no visible state is how people end up typing a stray "x"
-    /// into a shell and closing a pane instead.
-    /// </summary>
+    /// <summary>显示前缀快捷键或前缀模式下可用的操作。</summary>
     public static string Prefix(string prefixGesture, bool armed) =>
         armed
-            ? "%  \"  split      ←↑↓→  focus      x  close      c  tab      :  commands"
+            ? Loc.T("%  \"  split      ←↑↓→  focus      x  close      c  tab      :  commands",
+                "%  \"  拆分      ←↑↓→  切换焦点      x  关闭      c  新建标签      :  命令")
             : prefixGesture;
 
+    /// <summary>生成状态栏的三段文字。</summary>
     public static StatusBarText Build(
         string? paneTitle,
         WorkingDirectory? cwd,

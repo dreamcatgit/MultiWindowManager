@@ -1,5 +1,7 @@
 # WinMux（二次开发版）
 
+简体中文 | [English](README.en.md)
+
 Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + Avalonia 12）二次开发。
 在保留原有窗格、标签、会话恢复能力的基础上，本仓库增加了**简体中文本地化**与**脚本 Tab**（把 `.ps1` / `.psm1` 拖进窗口即可创建可管理、可运行的标签页）。
 
@@ -32,6 +34,7 @@ Windows 上的多窗格终端管理器，基于 WinMux 0.8.3 底座（.NET 10 + 
 
 ```text
 run_dev.ps1                     开发入口（默认 dotnet watch 热重载）
+release-github.ps1              本地私有发布脚本（已加入 .gitignore，不上传公开仓库）
 run.cmd / publish.cmd           双击即可运行的批处理包装（调用 scripts\ 下的脚本）
 scripts/                        构建、运行、打包、验收脚本与夹具
 installer/                      安装器源文件（WinMux.iss）
@@ -82,7 +85,7 @@ src/
 
 ## 脚本一览
 
-所有脚本位于项目根的 `scripts/`，`run_dev.ps1` 也在项目根。
+构建、运行、打包与验收脚本位于项目根的 `scripts/`；`run_dev.ps1` 与私有发布脚本 `release-github.ps1` 位于项目根。
 
 | 脚本 | 作用 |
 | --- | --- |
@@ -135,7 +138,69 @@ src/
 -Offline                       离线打包
 ```
 
-> 防闪退约定：面向人工的脚本（`package-portable.ps1`、`script-tab-acceptance.ps1`、各 demo）结束前一定会等待手动回车；`run.ps1` / `run_dev.ps1` / `publish.ps1` 属于可被自动化调用的脚本，以退出码表达结果，不加交互暂停。
+> 防闪退约定：面向人工的脚本（`package-portable.ps1`、`release-github.ps1`、`script-tab-acceptance.ps1`、各 demo）结束前一定会等待手动回车，其中 `package-portable.ps1` 与 `release-github.ps1` 可用 `-NoPause` 跳过；`run.ps1` / `run_dev.ps1` / `publish.ps1` 属于可被自动化调用的脚本，以退出码表达结果，不加交互暂停。
+
+## 一键发布（release-github.ps1）
+
+`release-github.ps1` 位于项目根目录，是本地私有的发布编排脚本（已加入 `.gitignore`，不会上传公开仓库）。
+它把「提交代码 → 读版本 → 打包 → 双远端推送 → 打标签 → 上传 GitHub Release」串成一次执行，上传走 GitHub REST API，不依赖 `gh` 命令行。
+
+**首次使用只需三步**（变量都在脚本首部的配置区）：
+
+1. 把 `$ConfigGitHubRepoUrl` 改成自己的仓库地址（HTTPS 与 SSH 都支持）；
+2. 设置令牌环境变量，脚本只读取、不落盘：
+
+   ```powershell
+   $env:GITHUB_TOKEN = 'ghp_xxxxxxxx'
+   ```
+
+3. 按需调整双推与产物开关：`$ConfigPushPrimary`、`$ConfigPrimaryRepoUrl`、`$ConfigBuildPortable`、`$ConfigBuildInstaller`。
+
+| 变量 | 默认值 | 作用 |
+| --- | --- | --- |
+| `$ConfigGitHubRepoUrl` | `https://github.com/dreamcatgit/MultiWindowManager.git` | GitHub 个人仓库，必改 |
+| `$ConfigGitHubRemoteName` | `github` | GitHub 远端名，缺失时自动添加，地址不一致自动对齐 |
+| `$ConfigPushPrimary` | `$true` | 是否同时推内网主仓库；`$false` 时只推 GitHub |
+| `$ConfigPrimaryRemoteName` | `origin` | 主仓库远端名 |
+| `$ConfigPrimaryRepoUrl` | 内网地址 | 主仓库地址，已有地址不会被覆盖 |
+| `$ConfigBranchName` | `master` | 发布分支 |
+| `$ConfigBuildPortable` | `$true` | 打便携版 ZIP（自包含运行时 + SHA256） |
+| `$ConfigBuildInstaller` | `$true` | 打安装包 EXE（Inno Setup） |
+| `$ConfigAutoInstallInno` | `$true` | 缺少 `ISCC.exe` 时自动下载固定版本 |
+| `$ConfigTagPrefix` | `v` | 标签前缀，标签形如 `v0.8.3` |
+| `$ConfigPreRelease` | `auto` | 版本号带 `-alpha` 等后缀时自动标记预发布 |
+| `$ConfigCreateGitTag` | `$true` | 创建并推送本地标签 |
+| `$ConfigReplaceAssets` | `$true` | 同名 Release 可重复运行，更新说明并替换附件 |
+| `$ConfigTokenEnvNames` | `GITHUB_TOKEN, GH_TOKEN` | 令牌环境变量的查找顺序 |
+
+常用命令：
+
+```powershell
+.\release-github.ps1 -DryRun                 # 只预览：改动、版本号、产物路径、令牌是否就绪
+.\release-github.ps1                         # 完整发布
+.\release-github.ps1 -SkipPackages           # 复用 dist / artifacts 中已有的同版本产物
+.\release-github.ps1 -SkipUpload             # 只提交、打包、推送、打标签，不发 Release
+.\release-github.ps1 -SkipPush               # 只提交、打包、上传，不推代码
+.\release-github.ps1 -GitHubRepoUrl https://github.com/<你>/<仓库>.git -Message 'chore: 发布'
+```
+
+只打包、不上传时可直接调用公共脚本并改参数：
+
+```powershell
+.\scripts\publish.ps1 -SelfContained -Destination .\dist\my-build
+.\scripts\package-portable.ps1 -Offline -Destination .\artifacts\portable\my-build
+.\scripts\build-installer.ps1 -SourceDirectory .\dist\WinMux-<版本>-win-x64 -Iscc <ISCC.exe>
+```
+
+发布流程会在提交前自动同步 README 与两份发布说明中的配置变量表（只改默认值列，说明列保持人工撰写）。单独同步或临时关闭：
+
+```powershell
+.\release-github.ps1 -UpdateDocs      # 只同步文档，不提交、不打包、不推送
+.\release-github.ps1 -NoDocsUpdate    # 本次发布跳过文档同步
+```
+
+完整的变量逐项说明、参数覆盖表、打包配方与常见问题见：
+[中文说明](docs/发布脚本配置与打包说明.md) · [English guide](docs/release-script-guide.md)
 
 ## 打包
 
@@ -244,7 +309,7 @@ $env:AVALONIA_TELEMETRY_OPTOUT = '1'
 
 **版本号总是 `0.0.0-alpha.0`**
 
-本工作区不是 git 仓库，MinVer 没有 tag 可依据，只能回退默认版本。`git init` 并打 tag（如 `v0.9.0`）后，发布目录名、ZIP 名与安装包版本都会变得正确。
+本仓库还没有任何 `v*` 标签，MinVer 没有标签可依据，只能回退默认版本。打一个标签（如 `git tag v0.9.0`）后，发布目录名、ZIP 名与安装包版本都会变得正确。
 
 **离线打包报 `NU1301`**
 

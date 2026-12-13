@@ -116,9 +116,10 @@ internal sealed class App : Application
                         // TOML fields", which is exactly how people learn to click OK unread, and
                         // then miss the one notice that matters.
                         var panes = windows.Sum(w => w.PaneCount);
-                        windows[0].ShowMessage(
+                        windows[0].ShowMessage(Localization.Loc.T(
                             $"Session restored · {panes} pane{(panes == 1 ? "" : "s")} · terminal processes restarted; "
-                            + "surviving application windows may have reattached");
+                            + "surviving application windows may have reattached",
+                            $"会话已恢复 · {panes} 个窗格 · 终端已重启，仍在运行的应用窗口可能已重新附加"));
                     }
 
                     // After the restore line, so these are what is left on screen: each is something

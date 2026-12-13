@@ -112,15 +112,19 @@ internal sealed class TerminalPaneRuntime : IPaneRuntime, ITerminalInputRuntime,
                 StateChanged?.Invoke(this, EventArgs.Empty);
             }, DispatcherPriority.Background);
         };
-        _terminal.WorkingDirectoryChanged += path => Dispatcher.UIThread.Post(() =>
+        _terminal.WorkingDirectoryChanged += path =>
         {
+            // 控件已在界面线程合并报告，重复路径无需重新保存会话。
+            if (_disposed != 0 ||
+                (_pane.Restore.Cwd.Source == CwdSource.ShellReported &&
+                 string.Equals(_pane.Restore.Cwd.Path, path, StringComparison.Ordinal))) return;
             _pane.Restore = _pane.Restore with
             {
                 Cwd = new WorkingDirectory(path, CwdSource.ShellReported, DateTimeOffset.UtcNow),
             };
             StatusMessage = Loc.T($"captured cwd from the shell: {path}", $"已从 Shell 获取工作目录：{path}");
             StateChanged?.Invoke(this, EventArgs.Empty);
-        });
+        };
         // Already on the UI thread: the control marshals it there.
         _terminal.NotificationRequested += notification => AttentionRequested?.Invoke(notification);
         _terminal.Exited += exitCode => Dispatcher.UIThread.Post(() =>

@@ -861,6 +861,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         if (change.Property == IsKeyboardFocusWithinProperty) ReportFocus();
 
         base.OnPropertyChanged(change);
+        if (change.Property == IsVisibleProperty) UpdateOutputVisibility(IsVisible && _focusWindow is not null);
         if (change.Property == BoundsProperty && Interlocked.Exchange(ref _resizeQueued, 1) == 0)
         {
             Dispatcher.UIThread.Post(ResizeFromBounds, DispatcherPriority.Background);
@@ -918,7 +919,9 @@ internal sealed class TerminalPaneControl : Control, IDisposable
             _session = session;
         }
 
-        _ = PumpOutputAsync(session, _lifetime.Token);
+        var lifetime = _lifetime.Token;
+        // 即使管道已经有可同步读取的数据，启动和解析也始终在后台线程执行。
+        _ = Task.Run(() => PumpOutputAsync(session, lifetime));
         _ = ObserveExitAsync(session);
     }
 
@@ -955,14 +958,17 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         catch (Exception) { }
     }
 
+    /// <summary>按顺序读取并解析终端输出，限制单次解析持有终端锁的时间。</summary>
     private async Task PumpOutputAsync(IPtySession session, CancellationToken cancellationToken)
     {
         var buffer = new byte[16 * 1024];
         OpenCapture();
         try
         {
+            var parsedSinceYield = 0;
             while (true)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var read = await session.Output.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
                 if (read == 0)
                 {
@@ -980,7 +986,19 @@ internal sealed class TerminalPaneControl : Control, IDisposable
                     catch (Exception) { }
                 }
 
-                _engine.Write(buffer.AsSpan(0, read));
+                const int parseChunk = 4096;
+                for (var offset = 0; offset < read; offset += parseChunk)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    _engine.Write(buffer.AsSpan(offset, Math.Min(parseChunk, read - offset)));
+                }
+
+                parsedSinceYield += read;
+                if (parsedSinceYield >= 64 * 1024)
+                {
+                    parsedSinceYield = 0;
+                    await Task.Yield();
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -1121,34 +1139,64 @@ internal sealed class TerminalPaneControl : Control, IDisposable
     private DispatcherTimer? _repaintTimer;
     private int _terminalDirty;
     private int _repaintRunning;
+    private int _outputVisible;
     private CoalescedRepaint? _titleRepaint;
     private string? _pendingTitle;
+    private CoalescedRepaint? _directoryRepaint;
+    private string? _pendingDirectory;
 
+    /// <summary>记录最新屏幕状态，隐藏标签只累积数据。</summary>
     private void OnEngineUpdated()
     {
         if (_disposed != 0) return;
         Volatile.Write(ref _terminalDirty, 1);
-        // Only the transition from idle posts a dispatcher job. While streaming, timer ticks
-        // absorb all other updates so the dispatcher queue stays bounded.
+        ScheduleOutputRepaint();
+    }
+
+    /// <summary>仅为可见终端安排一个低优先级的重绘定时器。</summary>
+    private void ScheduleOutputRepaint()
+    {
+        if (Volatile.Read(ref _outputVisible) == 0 || Volatile.Read(ref _disposed) != 0) return;
         if (Interlocked.Exchange(ref _repaintRunning, 1) != 0) return;
         Dispatcher.UIThread.Post(() =>
         {
-            if (_disposed != 0) return;
+            if (_disposed != 0 || _outputVisible == 0)
+            {
+                Volatile.Write(ref _repaintRunning, 0);
+                return;
+            }
             if (_repaintTimer is null)
             {
-                _repaintTimer = new DispatcherTimer(DispatcherPriority.Background)
-                {
-                    Interval = TimeSpan.FromMilliseconds(1000.0 / 60),
-                };
+                _repaintTimer = new DispatcherTimer(DispatcherPriority.Background);
                 _repaintTimer.Tick += PaintTerminalTick;
             }
+            _repaintTimer.Interval = OutputFrameInterval;
             _repaintTimer.Start();
         }, DispatcherPriority.Background);
     }
 
+    /// <summary>前台终端维持交互刷新率，其他可见终端减少重绘频率。</summary>
+    private TimeSpan OutputFrameInterval => TimeSpan.FromMilliseconds(1000.0 / (HasEffectiveFocus ? 60 : 30));
+
+    /// <summary>在标签切换时停掉后台重绘，重新可见时立即刷新累计输出。</summary>
+    private void UpdateOutputVisibility(bool visible)
+    {
+        Volatile.Write(ref _outputVisible, visible ? 1 : 0);
+        if (!visible)
+        {
+            _repaintTimer?.Stop();
+            Volatile.Write(ref _repaintRunning, 0);
+        }
+        else if (_disposed == 0 && Interlocked.Exchange(ref _terminalDirty, 0) != 0)
+        {
+            RefreshOutputView();
+        }
+    }
+
+    /// <summary>合并一帧内的输出变更，并在空闲时停掉定时器。</summary>
     private void PaintTerminalTick(object? sender, EventArgs e)
     {
-        if (_disposed != 0) { _repaintTimer?.Stop(); return; }
+        if (_disposed != 0 || _outputVisible == 0) { _repaintTimer?.Stop(); return; }
         if (Interlocked.Exchange(ref _terminalDirty, 0) == 0)
         {
             _repaintTimer?.Stop();
@@ -1158,7 +1206,14 @@ internal sealed class TerminalPaneControl : Control, IDisposable
                 _repaintTimer?.Start();
             return;
         }
-        // Told about growth before redrawing: reading history must not jump under the user.
+        var interval = OutputFrameInterval;
+        if (_repaintTimer is { } timer && timer.Interval != interval) timer.Interval = interval;
+        RefreshOutputView();
+    }
+
+    /// <summary>重绘前更新滚动范围，保留用户正在查看的历史位置。</summary>
+    private void RefreshOutputView()
+    {
         _viewport.OnBufferChanged(_engine.TotalRows, _engine.ScrollbackCount);
         InvalidateVisual();
     }
@@ -1176,11 +1231,17 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         }
     }
 
+    /// <summary>合并快速连续的目录报告，避免多个终端反复请求会话保存。</summary>
     private void OnEngineWorkingDirectoryChanged(string path)
     {
         if (_disposed == 0)
         {
-            Dispatcher.UIThread.Post(() => WorkingDirectoryChanged?.Invoke(path));
+            Volatile.Write(ref _pendingDirectory, path);
+            (_directoryRepaint ??= new CoalescedRepaint(() =>
+            {
+                if (_disposed == 0 && Volatile.Read(ref _pendingDirectory) is { } latest)
+                    WorkingDirectoryChanged?.Invoke(latest);
+            })).Request();
         }
     }
 
@@ -1258,10 +1319,12 @@ internal sealed class TerminalPaneControl : Control, IDisposable
             _focusWindow.Activated += OnWindowActivationChanged;
             _focusWindow.Deactivated += OnWindowActivationChanged;
         }
+        UpdateOutputVisibility(IsVisible);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        UpdateOutputVisibility(false);
         if (_focusWindow is not null)
         {
             _focusWindow.Activated -= OnWindowActivationChanged;

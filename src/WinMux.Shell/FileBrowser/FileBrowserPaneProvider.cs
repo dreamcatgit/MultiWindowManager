@@ -262,14 +262,15 @@ internal sealed partial class FileBrowserPaneRuntime : IPaneRuntime, ITerminalHa
         }};
         var up = ToolbarButton("↑");
         var refresh = ToolbarButton("↻");
-        var newFolder = ToolbarButton("New folder");
-        var terminal = ToolbarButton("Terminal here");
+        var newFolder = ToolbarButton(Loc.T("New folder", "新建文件夹"));
+        var terminal = ToolbarButton(Loc.T("Terminal here", "打开终端"));
         _path.Margin = new Thickness(6, 0);
         _path.CornerRadius = Chrome.Palette.ControlRadius;
         _path.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         ToolTip.SetTip(up, Loc.T("Parent directory", "上级目录"));
         ToolTip.SetTip(refresh, Loc.T("Refresh", "刷新"));
         ToolTip.SetTip(newFolder, Loc.T("New folder (Ctrl+Shift+N)", "新建文件夹（Ctrl+Shift+N）"));
+        ToolTip.SetTip(terminal, Loc.T("Open terminal here (Ctrl+Enter)", "在此处打开终端（Ctrl+Enter）"));
         Grid.SetColumn(up, 0);
         Grid.SetColumn(refresh, 1);
         Grid.SetColumn(_location, 2);

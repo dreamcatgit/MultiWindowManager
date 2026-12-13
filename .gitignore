@@ -9,6 +9,10 @@ artifacts/
 .test/
 .pytest/
 
+## Private release scripts (internal repo addresses and commit identity, never publish)
+/release-github.ps1
+/git-commit-push.ps1
+
 ## Visual Studio & IDE
 .vs/
 *.user
