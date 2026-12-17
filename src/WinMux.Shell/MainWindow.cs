@@ -2706,9 +2706,7 @@ internal sealed partial class MainWindow : Window
         var details = string.Join(Environment.NewLine, protectedPanes.Select(item =>
             $"• {PaneOf(item.Id)?.Title ?? Localization.Loc.T("Terminal", "终端")}: {results[item.ProcessId].Description}"));
         var confirmed = await NoticeWindow.ConfirmAsync(this, title,
-            Localization.Loc.T("Closing will end these terminal sessions and may interrupt their work.",
-                "关闭后，这些终端会话将结束，正在运行的任务可能会中断。") +
-            Environment.NewLine + Environment.NewLine + details, acceptLabel);
+            TerminalCloseProtection.ConfirmationMessage(details), acceptLabel);
         if (!confirmed)
         {
             _message = Localization.Loc.T("close cancelled", "已取消关闭");

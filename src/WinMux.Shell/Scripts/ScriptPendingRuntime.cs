@@ -11,13 +11,7 @@ using WinMux.Shell.Localization;
 
 namespace WinMux.Shell.Scripts;
 
-/// <summary>
-/// A restored script pane that has not been started.
-///
-/// Restoring a layout must not re-run a script: the file may deploy, delete, or restart something,
-/// and the user did not ask for that by reopening WinMux. The pane therefore shows what would run
-/// and waits for an explicit click.
-/// </summary>
+/// <summary>恢复后等待用户主动运行的脚本窗格；恢复布局不会自动重新执行脚本。</summary>
 internal sealed class ScriptPendingRuntime : IPaneRuntime
 {
     private readonly RestoreDescriptor _descriptor;
@@ -45,7 +39,8 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
             IsEnabled = exists,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        AutomationProperties.SetName(runButton, "Run script");
+        runButton.Classes.Add(Theme.StatusButton);
+        AutomationProperties.SetName(runButton, Loc.T("Run script", "运行脚本"));
         runButton.Click += (_, _) => _ = run();
 
         _view = new Border
@@ -53,35 +48,41 @@ internal sealed class ScriptPendingRuntime : IPaneRuntime
             Background = Palette.DialogBrush,
             BorderBrush = Palette.EdgeBrush,
             BorderThickness = new Thickness(1),
-            Child = new StackPanel
+            Child = new ScrollViewer
             {
-                Margin = new Thickness(14),
-                Spacing = 8,
-                Children =
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                Content = new StackPanel
                 {
-                    new TextBlock
+                    Margin = new Thickness(14),
+                    Spacing = 8,
+                    Children =
                     {
-                        Text = pane.Title,
-                        FontWeight = FontWeight.SemiBold,
-                        Foreground = Palette.TextBrush,
+                        new TextBlock
+                        {
+                            Text = pane.Title,
+                            TextWrapping = TextWrapping.Wrap,
+                            FontWeight = FontWeight.SemiBold,
+                            Foreground = Palette.TextBrush,
+                        },
+                        new TextBlock
+                        {
+                            Text = path,
+                            TextWrapping = TextWrapping.Wrap,
+                            Foreground = Palette.MutedTextBrush,
+                        },
+                        new TextBlock
+                        {
+                            Text = exists
+                                ? Loc.T("Restored paused. WinMux does not re-run scripts on startup.",
+                                    "已恢复并暂停。WinMux 不会在启动时重新运行脚本。")
+                                : Loc.T("The script file is missing. Restore it or remove this tab.",
+                                    "脚本文件已丢失。请恢复该文件或移除此标签。"),
+                            TextWrapping = TextWrapping.Wrap,
+                            Foreground = exists ? Palette.MutedTextBrush : Palette.DangerBrush,
+                        },
+                        runButton,
                     },
-                    new TextBlock
-                    {
-                        Text = path,
-                        TextWrapping = TextWrapping.Wrap,
-                        Foreground = Palette.MutedTextBrush,
-                    },
-                    new TextBlock
-                    {
-                        Text = exists
-                            ? Loc.T("Restored paused. WinMux does not re-run scripts on startup.",
-                                "已恢复并暂停。WinMux 不会在启动时重新运行脚本。")
-                            : Loc.T("The script file is missing. Restore it or remove this tab.",
-                                "脚本文件已丢失。请恢复该文件或移除此标签。"),
-                        TextWrapping = TextWrapping.Wrap,
-                        Foreground = exists ? Palette.MutedTextBrush : Palette.DangerBrush,
-                    },
-                    runButton,
                 },
             },
         };

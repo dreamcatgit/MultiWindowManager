@@ -13,7 +13,7 @@ using WinMux.Terminal;
 namespace WinMux.Shell.Tests;
 
 /// <summary>Exercise real control event routing and VT parsing against a recording PTY, without processes.</summary>
-public sealed class TerminalControlIntegrationTests
+public sealed partial class TerminalControlIntegrationTests
 {
     [Fact]
     public void Exit_banner_does_not_claim_a_nonexistent_default_close_shortcut()
@@ -22,7 +22,7 @@ public sealed class TerminalControlIntegrationTests
             binding => binding.Action == ShellActionNames.ClosePane);
         Assert.Equal(KeyBindingScope.Prefixed, close.Scope);
         Assert.Equal("X", close.Gesture);
-        Assert.Contains("Enter to restart", TerminalPaneControl.ExitBannerText(-1, null));
+        Assert.Contains(Localization.Loc.T("Enter to restart", "按 Enter 重新运行"), TerminalPaneControl.ExitBannerText(-1, null));
         Assert.DoesNotContain("Ctrl+W", TerminalPaneControl.ExitBannerText(-1, null));
         Assert.DoesNotContain("Ctrl+W", TerminalPaneControl.ExitBannerText(-1, "retry"));
     }

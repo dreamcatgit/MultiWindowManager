@@ -29,6 +29,9 @@ internal sealed class TerminalViewport
 {
     private int _lastTotalRows;
 
+    /// <summary>历史偏移发生变化时通知独立滚动条同步位置。</summary>
+    public event Action? ScrollChanged;
+
     /// <summary>How many rows above the live screen the view is parked. 0 means following output.</summary>
     public int ScrollOffset { get; private set; }
 
@@ -52,35 +55,30 @@ internal sealed class TerminalViewport
     public int TopRow(int totalRows, int screenRows) =>
         Math.Max(0, totalRows - screenRows - ScrollOffset);
 
-    /// <summary>
-    /// Move the view by <paramref name="rows"/>, positive to go back in history.
-    /// </summary>
-    /// <returns>True when the view actually moved, so the caller can skip a redraw.</returns>
+    /// <summary>按行移动历史视口，正数表示向更早的历史滚动。</summary>
+    /// <returns>仅在视口实际移动时返回真，以便调用方决定是否重绘。</returns>
     public bool Scroll(int rows, int scrollbackRows)
     {
         var next = Math.Clamp(ScrollOffset + rows, 0, Math.Max(0, scrollbackRows));
         if (next == ScrollOffset) return false;
         ScrollOffset = next;
+        ScrollChanged?.Invoke();
         return true;
     }
 
-    /// <summary>Jump back to the live screen, which is what typing should always do.</summary>
+    /// <summary>回到实时输出，输入命令时使用此行为。</summary>
     public bool ScrollToBottom()
     {
         if (ScrollOffset == 0) return false;
         ScrollOffset = 0;
+        ScrollChanged?.Invoke();
         return true;
     }
 
     public bool ScrollToTop(int scrollbackRows) => Scroll(int.MaxValue, scrollbackRows);
 
-    /// <summary>
-    /// Bring an absolute row into view, roughly a third from the top.
-    ///
-    /// A third rather than the very top, because a search match with no lines above it gives no
-    /// context, and no context is most of why you searched.
-    /// </summary>
-    /// <returns>True when the view moved.</returns>
+    /// <summary>将指定绝对行放到可见区域上方约三分之一处，为搜索结果保留上下文。</summary>
+    /// <returns>视口实际移动时返回真。</returns>
     public bool ScrollToRow(int row, int totalRows, int screenRows, int scrollbackRows)
     {
         if (screenRows <= 0) return false;
@@ -89,30 +87,18 @@ internal sealed class TerminalViewport
         var offset = Math.Clamp(totalRows - screenRows - desiredTop, 0, Math.Max(0, scrollbackRows));
         if (offset == ScrollOffset) return false;
         ScrollOffset = offset;
+        ScrollChanged?.Invoke();
         return true;
     }
 
-    /// <summary>
-    /// Account for what the buffer did since the last frame.
-    ///
-    /// While the user is reading history, new output must not drag the text upward under them:
-    /// the offset grows by however many rows were added, which keeps the same absolute rows on
-    /// screen. Following the output — the usual case — is left alone.
-    ///
-    /// <para>
-    /// The buffer can also lose rows, which this ignored until 2026-09-24: a program entering the
-    /// alternate screen discards the entire scrollback in one write. The view was then parked above
-    /// history that no longer existed — harmless for the rows drawn, which clamp to the top, but
-    /// <see cref="IsFollowing"/> stayed false and so the cursor was not drawn at all. Starting vim
-    /// after scrolling back gave a terminal with no cursor in it.
-    /// </para>
-    /// </summary>
+    /// <summary>输出增长时保持历史阅读位置，切换备用屏幕或历史缩小时夹紧偏移并同步滚动条。</summary>
     public void OnBufferChanged(int totalRows, int scrollbackRows)
     {
         var added = totalRows - _lastTotalRows;
         _lastTotalRows = totalRows;
         if (ScrollOffset == 0) return;
         ScrollOffset = Math.Clamp(ScrollOffset + Math.Max(0, added), 0, Math.Max(0, scrollbackRows));
+        ScrollChanged?.Invoke();
     }
 
     public void BeginSelection(TerminalPosition at)

@@ -48,3 +48,21 @@ Desktop.ini
 *.exe
 *.dll
 *.zip
+# 保留集中存放的终端回归测试源码，其余测试产物仍忽略。
+!src/WinMux.Shell.Tests/.test/
+src/WinMux.Shell.Tests/.test/*
+!src/WinMux.Shell.Tests/.test/TerminalScrollbarRegressionTests.cs
+
+# 保留便携发布回归脚本，其夹具和输出仍忽略。
+!/.test/
+/.test/*
+!/.test/portable-package/
+/.test/portable-package/*
+!/.test/portable-package/verify.ps1
+
+# 保留发布编码回归脚本，其隔离 Git 仓库和提交说明文件仍忽略。
+!/.test/release-github/
+/.test/release-github/*
+!/.test/release-github/verify-encoding.ps1
+
+!src/WinMux.Shell.Tests/.test/ScriptPendingThemeTests.cs

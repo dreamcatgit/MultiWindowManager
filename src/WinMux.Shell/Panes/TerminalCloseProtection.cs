@@ -9,7 +9,14 @@ namespace WinMux.Shell.Panes;
 /// </summary>
 internal static class TerminalCloseProtection
 {
+    /// <summary>关闭检查的结论和当前语言的任务说明。</summary>
     internal sealed record Assessment(bool RequiresConfirmation, string Description);
+
+    /// <summary>统一生成关闭确认正文，供窗口展示和语言回归验证。</summary>
+    internal static string ConfirmationMessage(string details) =>
+        Loc.T("Closing will end these terminal sessions and may interrupt their work.",
+            "关闭后，这些终端会话将结束，正在运行的任务可能会中断。") +
+        Environment.NewLine + Environment.NewLine + details;
 
     /// <summary>检查进程是否仍在运行，并生成当前界面语言的关闭提示。</summary>
     internal static IReadOnlyDictionary<int, Assessment> Inspect(

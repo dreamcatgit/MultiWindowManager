@@ -34,6 +34,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 显式包含集中存放的回归测试。 -->
+    <Compile Include=".test/TerminalScrollbarRegressionTests.cs" />
+    <Compile Include=".test/ScriptPendingThemeTests.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

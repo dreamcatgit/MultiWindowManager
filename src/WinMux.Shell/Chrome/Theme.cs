@@ -231,6 +231,9 @@ internal static class Theme
     public const string TerminalCloseButton = "terminal-close-button";
     public const string DialogButton = "dialog-button";
 
+    /// <summary>状态面板操作按钮，文字和各交互状态的背景使用同一套主题配色。</summary>
+    public const string StatusButton = "status-button";
+
     /// <summary>A button that destroys something. Ordinary until the pointer is on it.</summary>
     public const string DangerButton = "danger-button";
 
@@ -332,6 +335,8 @@ internal static class Theme
         {
             Setters = { new Setter(ContentPresenter.BackgroundProperty, Palette.CaptionClosePressedBrush) },
         });
+
+        AddStatusButton(styles);
 
         // Every dialog button, without each one restating the metrics.
         styles.Add(new Style(x => x.OfType<Button>().Class(DialogButton))
@@ -484,6 +489,44 @@ internal static class Theme
         });
 
         return styles;
+    }
+
+    /// <summary>状态按钮的实际呈现层显式配对前景和背景，避免继承到相反主题的文字颜色。</summary>
+    private static void AddStatusButton(Styles styles)
+    {
+        AddButton(styles, StatusButton, Palette.TextBrush, Palette.ControlRadius, Palette.ButtonPadding);
+        styles.Add(new Style(x => x.OfType<Button>().Class(StatusButton))
+        {
+            Setters =
+            {
+                new Setter(TemplatedControl.BackgroundProperty, Palette.DialogFooterBrush),
+                new Setter(TemplatedControl.BorderBrushProperty, Palette.EdgeBrush),
+                new Setter(TemplatedControl.BorderThicknessProperty, new Thickness(1)),
+            },
+        });
+        foreach (var state in new[] { "", ":pointerover", ":pressed", ":disabled" })
+        {
+            var background = state switch
+            {
+                ":pointerover" => Palette.HoverBrush,
+                ":pressed" => Palette.PressedBrush,
+                _ => Palette.DialogFooterBrush,
+            };
+            styles.Add(new Style(x =>
+            {
+                var selector = x.OfType<Button>().Class(StatusButton);
+                if (state.Length > 0) selector = selector.Class(state);
+                return selector.Template().OfType<ContentPresenter>();
+            })
+            {
+                Setters =
+                {
+                    new Setter(ContentPresenter.BackgroundProperty, background),
+                    new Setter(ContentPresenter.ForegroundProperty,
+                        state == ":disabled" ? Palette.MutedTextBrush : Palette.TextBrush),
+                },
+            });
+        }
     }
 
     private static void AddButton(

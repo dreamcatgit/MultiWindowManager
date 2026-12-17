@@ -81,6 +81,56 @@ function Move-PackageDirectory {
     }
 }
 
+# 将已验证的新包复制到最终目录，避免新发布目录被扫描或目录句柄占用时无法重命名。
+function Install-PackageDirectory {
+    param([string]$Source, [string]$Target)
+
+    $sourcePath = [IO.Path]::GetFullPath($Source).TrimEnd('\', '/')
+    $targetPath = [IO.Path]::GetFullPath($Target).TrimEnd('\', '/')
+    if ($sourcePath -eq $targetPath -or
+        $targetPath.StartsWith($sourcePath + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
+        (Test-Path -LiteralPath $targetPath)) {
+        throw "新包目标必须是独立且尚不存在的目录：$targetPath"
+    }
+    $sourceItem = Get-Item -LiteralPath $sourcePath -Force
+    if (-not $sourceItem.PSIsContainer -or ($sourceItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "新包来源必须是普通目录：$sourcePath"
+    }
+    $entries = @(Get-ChildItem -LiteralPath $sourcePath -Recurse -Force)
+    if ($entries | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }) {
+        throw "新包不得包含目录链接或文件链接：$sourcePath"
+    }
+    New-Item -ItemType Directory -Path $targetPath -ErrorAction Stop | Out-Null
+    try {
+        foreach ($entry in $entries) {
+            $relative = $entry.FullName.Substring($sourcePath.Length + 1)
+            $targetEntry = Join-Path $targetPath $relative
+            if ($entry.PSIsContainer) {
+                New-Item -ItemType Directory -Path $targetEntry -Force | Out-Null
+                continue
+            }
+            $targetParent = Split-Path -Parent $targetEntry
+            New-Item -ItemType Directory -Path $targetParent -Force | Out-Null
+            Copy-Item -LiteralPath $entry.FullName -Destination $targetEntry -Force
+            if ((Get-FileHash -LiteralPath $entry.FullName -Algorithm SHA256).Hash -ne
+                (Get-FileHash -LiteralPath $targetEntry -Algorithm SHA256).Hash) {
+                throw "新包复制校验失败：$relative"
+            }
+        }
+    }
+    catch {
+        # 只清理由本函数创建的精确目标；源包始终保留用于诊断和重试。
+        $copyError = $_.Exception.Message
+        $resolvedTarget = (Resolve-Path -LiteralPath $targetPath).ProviderPath
+        if ($resolvedTarget -ne $targetPath -or
+            ((Get-Item -LiteralPath $targetPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "复制失败且目标路径发生变化，未清理 $targetPath。原始错误：$copyError"
+        }
+        Remove-Item -LiteralPath $targetPath -Recurse -Force
+        throw "新包复制失败：$copyError"
+    }
+}
+
 $failure = $null
 $stageRoot = $null
 $keepStage = $false
@@ -157,7 +207,7 @@ try {
     $launcherPath = Join-Path $Destination 'WinMux-Portable.cmd'
     $launcherText = @'
 @echo off
-rem Portable launcher: settings, sessions and scripts stay in data\ beside this file.
+rem Settings, sessions and scripts stay in the adjacent data directory.
 setlocal
 set "WINMUX_DATA_DIR=%~dp0data"
 if not exist "%WINMUX_DATA_DIR%" mkdir "%WINMUX_DATA_DIR%"
@@ -170,9 +220,9 @@ if errorlevel 1 (
 )
 endlocal
 '@
-    # 与仓库其它 Windows 脚本一致：UTF-8 BOM + CRLF。
+    # 生成脚本使用无 BOM 的 UTF-8 和 LF。
     [IO.File]::WriteAllText(
-        $launcherPath, ($launcherText -replace "`r?`n", "`r`n"), [Text.UTF8Encoding]::new($true))
+        $launcherPath, ($launcherText -replace "`r?`n", "`n"), [Text.UTF8Encoding]::new($false))
 
     # 文件名保持 ASCII，避免 ZIP 条目在资源管理器中解压成乱码；内容用中文。
     $portableNotePath = Join-Path $Destination 'PORTABLE-README.txt'
@@ -282,7 +332,7 @@ WinMux $version 免安装版（win-x64）
             Move-PackageDirectory $finalDestination $backup
             $oldMoved = $true
         }
-        Move-PackageDirectory $Destination $finalDestination
+        Install-PackageDirectory $Destination $finalDestination
         $newMoved = $true
         $oldData = Join-Path $backup 'data'
         if ($oldMoved -and (Test-Path -LiteralPath $oldData)) {
@@ -292,14 +342,18 @@ WinMux $version 免安装版（win-x64）
     catch {
         $replaceError = $_.Exception.Message
         try {
-            if ($newMoved) { Move-PackageDirectory $finalDestination $Destination }
+            if ($newMoved) {
+                # 新包来源仍在暂存区，仅移走已安装的新包，恢复旧包前不删除任何用户数据。
+                Move-PackageDirectory $finalDestination (Join-Path $stageRoot "$name.failed")
+            }
             if ($oldMoved) { Move-PackageDirectory $backup $finalDestination }
         }
         catch {
             $keepStage = $true
             throw "替换失败，自动恢复未完成。请保留暂存目录 $stageRoot。原始错误：$replaceError"
         }
-        throw "无法替换 $finalDestination。若旧版 WinMux 正在运行，请关闭后重试。详细错误：$replaceError"
+        $keepStage = $true
+        throw "无法替换 $finalDestination，旧包已保留或恢复。新包暂存于 $Destination。若旧包被占用，请关闭对应程序后重试。详细错误：$replaceError"
     }
     Write-Host ("便携文件夹：{0}（{1} MB）" -f $finalDestination, [math]::Round($size / 1MB, 1)) -ForegroundColor Green
     if (-not $NoArchive) {
@@ -320,6 +374,8 @@ WinMux $version 免安装版（win-x64）
 }
 catch {
     $failure = $_
+    # 失败时保留发布结果，避免替换或压缩错误导致完整新包被清除。
+    $keepStage = $true
     Write-Host ''
     Write-Host ("打包失败：" + $_.Exception.Message) -ForegroundColor Red
 }

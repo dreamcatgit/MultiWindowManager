@@ -2,6 +2,10 @@ using System.Globalization;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
@@ -12,7 +16,7 @@ using WinMux.Terminal;
 namespace WinMux.Shell;
 
 /// <summary>A small Avalonia terminal surface backed by WinMux's owned PTY and VT seams.</summary>
-internal sealed class TerminalPaneControl : Control, IDisposable
+internal sealed class TerminalPaneControl : Decorator, IDisposable
 {
     /// <summary>
     /// Cell geometry, measured from the font in use rather than assumed.
@@ -57,7 +61,20 @@ internal sealed class TerminalPaneControl : Control, IDisposable
 
     private readonly TerminalWheelInput _wheel = new();
 
-    private const double ScrollbarWidth = 4;
+    private const double ScrollbarWidth = 8;
+    private readonly ScrollBar _historyScrollBar = new()
+    {
+        Orientation = Orientation.Vertical,
+        Width = ScrollbarWidth,
+        MinWidth = 0,
+        ClipToBounds = true,
+        CornerRadius = new CornerRadius(ScrollbarWidth / 2),
+        AllowAutoHide = false,
+        Focusable = false,
+        SmallChange = 3,
+        IsVisible = false,
+    };
+    private bool _synchronizingScrollbar;
 
     private readonly object _gate = new();
     private readonly string _program;
@@ -126,6 +143,28 @@ internal sealed class TerminalPaneControl : Control, IDisposable
 
         Focusable = true;
         ClipToBounds = true;
+        // 使用标准滚动条的 Thumb 和鼠标捕获，终端始终采用深色轨道，避免浅色主题下不可见。
+        _historyScrollBar.Resources["ScrollBarSize"] = ScrollbarWidth;
+        // 仅调整终端滚动条的外观，标准滑块继续负责拖动、轨道翻页和鼠标捕获。
+        _historyScrollBar.Styles.Add(new Style(x => x.OfType<ScrollBar>().Template().OfType<Thumb>())
+        {
+            Setters =
+            {
+                new Setter(WidthProperty, ScrollbarWidth),
+                new Setter(MinWidthProperty, 0.0),
+                new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(ScrollbarWidth / 2)),
+            },
+        });
+        _historyScrollBar.Styles.Add(new Style(x => x.OfType<ScrollBar>().Template().OfType<Thumb>()
+            .Template().OfType<Border>())
+        {
+            Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(ScrollbarWidth / 2)) },
+        });
+        Child = new ThemeVariantScope { RequestedThemeVariant = ThemeVariant.Dark, Child = _historyScrollBar };
+        _historyScrollBar.PropertyChanged += OnHistoryScrollbarChanged;
+        _historyScrollBar.AddHandler(PointerPressedEvent, OnHistoryScrollbarPressed,
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        _viewport.ScrollChanged += SynchronizeScrollbar;
 
         ApplyFont(Settings.ShellSettings.Current.TerminalFontFamily,
                   Settings.ShellSettings.Current.TerminalFontSize);
@@ -296,24 +335,27 @@ internal sealed class TerminalPaneControl : Control, IDisposable
             }
         }
 
-        DrawScrollbar(context, visibleRows);
+
 
         if (_exitCode is { } exitCode)
         {
-            context.FillRectangle(new SolidColorBrush(Color.FromArgb(0x88, 0, 0, 0)), renderBounds);
+            // 退出后保留原始输出的对比度，提示条独立使用终端配色。
             var banner = new Rect(12, Math.Max(12, Bounds.Height - 68), Math.Max(1, Bounds.Width - 24), 56);
-            context.DrawRectangle(Chrome.Palette.RaisedBrush, new Pen(Chrome.Palette.EdgeBrush, 1),
+            context.DrawRectangle(BackgroundBrush, new Pen(ScrollbarBrush, 1),
                 new RoundedRect(banner, 8));
             var message = ExitBannerText(exitCode, _restartError);
             context.DrawText(new FormattedText(message, CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight, new Typeface(Chrome.Palette.UiFont), 13,
-                Chrome.Palette.TextBrush), new Point(banner.X + 14, banner.Y + 18));
+                BrushFor(TerminalPalette.DefaultForeground)), new Point(banner.X + 14, banner.Y + 18));
         }
     }
 
+    /// <summary>退出及重试提示统一使用当前界面语言。</summary>
     internal static string ExitBannerText(int exitCode, string? restartError) => restartError is null
-        ? $"Process exited with code {exitCode}  ·  Enter to restart"
-        : $"Restart failed: {restartError}  ·  Enter to retry";
+        ? Localization.Loc.T($"Process exited with code {exitCode}  ·  Enter to restart",
+            $"进程已退出，退出码：{exitCode}  ·  按 Enter 重新运行")
+        : Localization.Loc.T($"Restart failed: {restartError}  ·  Enter to retry",
+            $"重新运行失败：{restartError}  ·  按 Enter 重试");
 
     private void CacheRow(CachedTerminalRow cached, int rowIndex, int length)
     {
@@ -379,28 +421,68 @@ internal sealed class TerminalPaneControl : Control, IDisposable
             context.DrawLine(pen, new Point(x, y + 0.5), new Point(x + width, y + 0.5));
     }
 
-    /// <summary>
-    /// A thin indicator on the right, drawn only once there is history to be in.
-    ///
-    /// Without it, scrolling back looks like the terminal has simply stopped updating: there is no
-    /// other cue that the view has left the live screen.
-    /// </summary>
-    private void DrawScrollbar(DrawingContext context, int visibleRows)
+    /// <summary>测量独立滚动条，不让其期望大小影响终端窗格布局。</summary>
+    protected override Size MeasureOverride(Size availableSize)
     {
-        var total = _engine.TotalRows;
-        if (total <= visibleRows || visibleRows <= 0) return;
+        Child?.Measure(new Size(ScrollbarWidth, availableSize.Height));
+        return default;
+    }
 
-        var height = Bounds.Height - 2 * Inset;
-        var thumbHeight = Math.Max(24, height * visibleRows / total);
-        var travel = height - thumbHeight;
-        var top = _viewport.TopRow(total, _engine.Rows);
-        var maxTop = Math.Max(1, total - visibleRows);
-        var y = travel * top / maxTop;
+    /// <summary>为滚动条保留独立命中区域，窗口缩放时同步调整轨道高度。</summary>
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        Child?.Arrange(new Rect(Math.Max(0, finalSize.Width - Inset - ScrollbarWidth), Inset,
+            Math.Min(ScrollbarWidth, finalSize.Width), Math.Max(0, finalSize.Height - 2 * Inset)));
+        return finalSize;
+    }
 
-        context.FillRectangle(
-            ScrollbarBrush,
-            new Rect(Bounds.Width - Inset - ScrollbarWidth, Inset + y, ScrollbarWidth, thumbHeight),
-            (float)(ScrollbarWidth / 2));
+    /// <summary>返回标准控件实际呈现的滑块位置，便于交互回归使用真实命中目标。</summary>
+    internal Rect ScrollbarThumb()
+    {
+        SynchronizeScrollbar();
+        Child?.UpdateLayout();
+        var thumb = _historyScrollBar.GetVisualDescendants().OfType<Thumb>().FirstOrDefault();
+        return thumb?.TranslatePoint(default, this) is { } origin ? new Rect(origin, thumb.Bounds.Size) : default;
+    }
+
+    /// <summary>同步标准滚动条与终端历史视口，避免输出更新反向触发滚动。</summary>
+    private void SynchronizeScrollbar()
+    {
+        _synchronizingScrollbar = true;
+        try
+        {
+            var history = _engine.ScrollbackCount;
+            _historyScrollBar.Maximum = history;
+            _historyScrollBar.ViewportSize = _engine.Rows;
+            _historyScrollBar.LargeChange = Math.Max(1, _engine.Rows - 1);
+            _historyScrollBar.Value = Math.Clamp(history - _viewport.ScrollOffset, 0, history);
+            _historyScrollBar.IsVisible = history > 0;
+        }
+        finally { _synchronizingScrollbar = false; }
+    }
+
+    /// <summary>将标准滑块的拖动、轨道点击和翻页映射到终端历史行。</summary>
+    private void OnHistoryScrollbarChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (_synchronizingScrollbar || e.Property != RangeBase.ValueProperty) return;
+        var offset = Math.Clamp(_engine.ScrollbackCount - (int)Math.Round(_historyScrollBar.Value),
+            0, _engine.ScrollbackCount);
+        _viewport.Scroll(offset - _viewport.ScrollOffset, _engine.ScrollbackCount);
+        InvalidateVisual();
+    }
+
+    /// <summary>操作滚动条时保持键盘输入焦点在终端，不抢占标准滑块的鼠标捕获。</summary>
+    private void OnHistoryScrollbarPressed(object? sender, PointerPressedEventArgs e) => Focus();
+
+    /// <summary>判断事件是否来自独立滚动条，防止轨道点击被当作文本选择。</summary>
+    private bool IsHistoryScrollbarSource(object? source) => source is Visual visual &&
+        (visual == Child || visual.GetVisualAncestors().Any(ancestor => ancestor == Child));
+
+    /// <summary>捕获丢失时结束文本选择；标准滚动条自行处理拖动捕获。</summary>
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        _dragging = false;
+        base.OnPointerCaptureLost(e);
     }
 
     /// <summary>
@@ -562,9 +644,12 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         e.Handled = true;
     }
 
+    /// <summary>处理文本选择和滚动条拖动。</summary>
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+
+        if (IsHistoryScrollbarSource(e.Source)) return;
 
         if (!_dragging)
         {
@@ -642,6 +727,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         TrackLink(null);
     }
 
+    /// <summary>松开鼠标时释放拖动捕获。</summary>
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         TerminalDebugLog.Write($"PointerReleased dragging={_dragging} selection={_viewport.HasSelection}");
@@ -684,6 +770,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
     private static char Glyph(TerminalCell cell) =>
         cell.IsBlank || cell.Character == '\0' ? ' ' : cell.Character;
 
+    /// <summary>优先处理滚动条，再处理终端文本和快捷操作。</summary>
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         TerminalDebugLog.Write($"PointerPressed clicks={e.ClickCount} handledAlready={e.Handled}");
@@ -691,6 +778,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
         Focus();
 
         var point = e.GetCurrentPoint(this);
+        if (IsHistoryScrollbarSource(e.Source)) return;
 
         // The console's own right-click: copy what is selected, or paste when nothing is. WinMux
         // ignored the right button altogether, which made copying out of a pane look broken rather
@@ -1101,7 +1189,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
             return;
         }
 
-        var columns = Math.Max(2, _metrics.ColumnsIn(Bounds.Width, Inset));
+        var columns = Math.Max(2, _metrics.ColumnsIn(Math.Max(0, Bounds.Width - ScrollbarWidth), Inset));
         var rows = _metrics.RowsIn(Bounds.Height, Inset);
         if (columns == _engine.Columns && rows == _engine.Rows)
         {
@@ -1215,6 +1303,7 @@ internal sealed class TerminalPaneControl : Control, IDisposable
     private void RefreshOutputView()
     {
         _viewport.OnBufferChanged(_engine.TotalRows, _engine.ScrollbackCount);
+        SynchronizeScrollbar();
         InvalidateVisual();
     }
 
